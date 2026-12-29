@@ -67,7 +67,7 @@ def test_crosscheck_agrees_and_reports_failures(
     spec = spec_file(tmp_path, SPEC + "histogram_sets = [[0, 1]]\nclass_sets = [[0]]\n")
     assert cli.main(["crosscheck", str(spec)]) == 0
     assert "agree at all 21 checkpoints up to 300" in capsys.readouterr().out
-    monkeypatch.setattr(crosscheck, "compare", lambda spec: ["x = 1: differs"])
+    monkeypatch.setattr(crosscheck, "compare", lambda spec, threads: ["x = 1: differs"])
     assert cli.main(["crosscheck", str(spec)]) == 1
     assert capsys.readouterr().out == "x = 1: differs\n"
     assert cli.main(["crosscheck", str(tmp_path / "missing.toml")]) == 2

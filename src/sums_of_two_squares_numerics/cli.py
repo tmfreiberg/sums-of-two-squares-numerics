@@ -117,6 +117,7 @@ def build_parser() -> argparse.ArgumentParser:
     count.add_argument(
         "--apply", action="store_true", help="count and write; without it, nothing is written"
     )
+    count.add_argument("--threads", type=int, help="threads to count with (default: every core)")
     check = commands.add_parser(
         "verify",
         help="check a finished run's data files against its manifest",
@@ -130,16 +131,18 @@ def build_parser() -> argparse.ArgumentParser:
         "sieve, and list every difference. Writes nothing.",
     )
     second.add_argument("spec", help="the spec file (TOML)")
+    second.add_argument("--threads", type=int, help="threads for the counter (default: every core)")
     return parser
 
 
-def count_command(spec: str, out: str, apply: bool) -> int:
+def count_command(spec: str, out: str, apply: bool, threads: int | None = None) -> int:
     """Plan a run, and carry it out if asked.
 
     Args:
         spec: The spec file, as typed.
         out: The run directory, as typed.
         apply: Whether to count and write.
+        threads: Threads to count with; every core if None.
 
     Returns:
         0 done, 2 could not run.
@@ -161,6 +164,7 @@ def count_command(spec: str, out: str, apply: bool) -> int:
             source=code_source(),
             clock=time.monotonic,
             report=lambda line: print(line, flush=True),
+            threads=threads,
         )
     except (RunError, OSError) as error:
         print(f"{PROG} count: {error}", file=sys.stderr)
@@ -189,18 +193,19 @@ def verify_command(out: str) -> int:
     return 0
 
 
-def crosscheck_command(spec: str) -> int:
+def crosscheck_command(spec: str, threads: int | None = None) -> int:
     """Compare the counter with the second method on a spec, and say what was found.
 
     Args:
         spec: The spec file, as typed.
+        threads: Threads for the counter; every core if None.
 
     Returns:
         0 if the two agree, 1 if they differ, 2 if they could not run.
     """
     try:
         parsed = parse_spec(as_path(spec).read_text(encoding="utf-8"))
-        problems = crosscheck.compare(parsed)
+        problems = crosscheck.compare(parsed, threads)
     except (OSError, ValueError) as error:
         print(f"{PROG} crosscheck: {error}", file=sys.stderr)
         return 2
@@ -230,10 +235,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == "count":
-        return count_command(args.spec, args.out, args.apply)
+        return count_command(args.spec, args.out, args.apply, args.threads)
     if args.command == "verify":
         return verify_command(args.out)
     if args.command == "crosscheck":
-        return crosscheck_command(args.spec)
+        return crosscheck_command(args.spec, args.threads)
     parser.print_help(sys.stdout)
     return 0

@@ -65,6 +65,11 @@ back at each checkpoint; it touches no disk. Every kernel is also run as
 plain Python by the tests (numba keeps it as py_func), so coverage sees
 what is compiled. Arithmetic in the kernels stays in uint64 or int64:
 numba turns a mix of the two into a float.
+Threads (numba prange): a segment is sieved in chunks of CHUNK n, one
+thread each, writing disjoint bytes; the tally splits the words into
+blocks, each counting every set into partial arrays of its own, summed
+after. The totals are sums of integers, so they do not depend on the
+number of threads; a test checks 1, 2 and every core agree.
 
 runs: the spec file (TOML; sets listed, or generated as pairs or
 admissible sets), the run directory (spec.toml, state.json replaced whole

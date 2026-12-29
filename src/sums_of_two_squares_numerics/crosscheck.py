@@ -183,16 +183,17 @@ def differences(spec: CountSpec, first: list[Tally], second: list[Tally]) -> lis
     return lines
 
 
-def compare(spec: CountSpec) -> list[str]:
+def compare(spec: CountSpec, threads: int | None = None) -> list[str]:
     """Run the counter and the second method on a spec, and list their differences.
 
     Raises ValueError, from ``tallies``, if x_max is above MAX_N.
 
     Args:
         spec: What to count.
+        threads: How many threads the counter uses; every core if None.
 
     Returns:
         One line per difference; empty if the two agree everywhere.
     """
     second = tallies(spec)
-    return differences(spec, run(spec), second)
+    return differences(spec, run(spec, threads=threads), second)

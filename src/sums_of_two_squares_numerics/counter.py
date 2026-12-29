@@ -43,6 +43,9 @@ HIST_CAPS = (10, 6, 6)
 # A histogram has (cap + 1)^k cells; past this many it is refused, not built.
 MAX_CELLS = 10**6
 DEFAULT_SEGMENT = 1 << 24
+# A segment is sieved in chunks of this many n, one thread each; about the
+# largest prime used at 10^12, so few primes are looped over for nothing.
+CHUNK = 1 << 20
 
 Words = npt.NDArray[np.uint64]
 Ints = npt.NDArray[np.int64]
@@ -64,6 +67,21 @@ def compiled[F: Callable[..., Any]](func: F) -> F:
         The compiled kernel; its Python original is its ``py_func``.
     """
     return cast(F, numba.njit(cache=True)(func))
+
+
+def compiled_parallel[F: Callable[..., Any]](func: F) -> F:
+    """Compile a kernel with numba, its ``numba.prange`` loops spread over threads.
+
+    The Python original runs ``prange`` as ``range``, one thread.
+
+    Args:
+        func: The kernel; iterations of its prange loops must write to
+            disjoint places.
+
+    Returns:
+        The compiled kernel; its Python original is its ``py_func``.
+    """
+    return cast(F, numba.njit(cache=True, parallel=True)(func))
 
 
 @compiled
@@ -109,30 +127,27 @@ def bits_at(words: Words, start: int) -> np.uint64:
 
 
 @compiled
-def sieve_segment(lo: int, length: int, primes: Ints) -> npt.NDArray[np.uint8]:
-    """Mark the n in [lo, lo + length) that are in B.
+def sieve_range(lo: int, length: int, primes: Ints, out: npt.NDArray[np.uint8], at: int) -> None:
+    """Mark the n in [lo, lo + length) that are in B, into out[at:at + length].
 
     Every n starts in or out by S_2 (0, or a 2-free part 1 mod 4); then each
-    prime p = 3 mod 4 with p^2 below the segment's end strikes out the n
-    with nu_p(n) odd: the multiples of p^a, a odd, that p^(a+1) does not
-    divide.
+    prime p = 3 mod 4 with p^2 below the range's end strikes out the n with
+    nu_p(n) odd: the multiples of p^a, a odd, that p^(a+1) does not divide.
 
     Args:
         lo: The first n, at least 0.
         length: How many n, at least 1.
         primes: The primes 3 mod 4, increasing, at least up to the square
             root of the last n; larger ones are ignored.
-
-    Returns:
-        One byte per n: 1 if n is in B, else 0.
+        out: Where the marks go: 1 if n is in B, else 0.
+        at: The place in ``out`` of the mark for lo.
     """
-    out = np.empty(length, np.uint8)
     for i in range(length):
         n = lo + i
         if n == 0:
-            out[i] = 1
+            out[at + i] = 1
         else:
-            out[i] = 1 if (n // (n & -n)) % 4 == 1 else 0
+            out[at + i] = 1 if (n // (n & -n)) % 4 == 1 else 0
     last = lo + length - 1
     for p in primes:
         if p * p > last:
@@ -142,10 +157,30 @@ def sieve_segment(lo: int, length: int, primes: Ints) -> npt.NDArray[np.uint8]:
             start = ((lo + q - 1) // q) * q
             for m in range(start, last + 1, q):
                 if (m // q) % p != 0:
-                    out[m - lo] = 0
+                    out[at + m - lo] = 0
             if q > last // (p * p):
                 break
             q *= p * p
+
+
+@compiled_parallel
+def sieve_segment(lo: int, length: int, primes: Ints) -> npt.NDArray[np.uint8]:
+    """Mark the n in [lo, lo + length) that are in B, in chunks of CHUNK on threads.
+
+    Args:
+        lo: The first n, at least 0.
+        length: How many n, at least 1.
+        primes: The primes 3 mod 4, increasing, at least up to the square
+            root of the last n.
+
+    Returns:
+        One byte per n: 1 if n is in B, else 0.
+    """
+    out = np.empty(length, np.uint8)
+    chunks = (length + CHUNK - 1) // CHUNK
+    for c in numba.prange(chunks):
+        start = c * CHUNK
+        sieve_range(lo + start, min(CHUNK, length - start), primes, out, start)
     return out
 
 
@@ -168,7 +203,7 @@ def capped_valuation(n: int, p: int, cap: int) -> int:
     return v
 
 
-@compiled
+@compiled_parallel
 def tally_segment(
     words: Words,
     length: int,
@@ -181,8 +216,14 @@ def tally_segment(
     counts: Ints,
     classes: Ints,
     hists: Ints,
+    blocks: int,
 ) -> None:
     """Add one segment's counts to the running totals.
+
+    The words are split into ``blocks`` runs, one thread each; every block
+    counts every set into partial arrays of its own, summed at the end. So
+    a set that walks its n (classes, histograms) is shared out too, and the
+    totals, being sums of integers, do not depend on the split.
 
     Args:
         words: The membership bits of n = lo, lo + 1, ..., packed, covering
@@ -197,39 +238,50 @@ def tally_segment(
         counts: B_H so far, one per set; added to.
         classes: Counts by residue of n, one row per set that asks.
         hists: Counts by valuation cell, [row, prime, cell]; added to.
+        blocks: How many runs of words to split the segment into, at least 1.
     """
     nwords = (length + 63) // 64
     tail = length % 64
-    for s in range(sets.shape[0]):
-        for w in range(nwords):
-            found = ALL_ONES
-            for j in range(sizes[s]):
-                found &= bits_at(words, w * 64 + sets[s, j])
+    nsets = sets.shape[0]
+    per = (nwords + blocks - 1) // blocks
+    part_counts = np.zeros((blocks, nsets), np.int64)
+    part_classes = np.zeros((blocks, classes.shape[0], classes.shape[1]), np.int64)
+    part_hists = np.zeros((blocks, hists.shape[0], hists.shape[1], hists.shape[2]), np.int64)
+    for b in numba.prange(blocks):
+        for w in range(b * per, min(nwords, (b + 1) * per)):
+            for s in range(nsets):
+                found = ALL_ONES
+                for j in range(sizes[s]):
+                    found &= bits_at(words, w * 64 + sets[s, j])
+                    if found == 0:
+                        break
+                if w == nwords - 1 and tail != 0:
+                    found &= (U1 << np.uint64(tail)) - U1
                 if found == 0:
-                    break
-            if w == nwords - 1 and tail != 0:
-                found &= (U1 << np.uint64(tail)) - U1
-            if found == 0:
-                continue
-            counts[s] += popcount(found)
-            if class_row[s] < 0 and hist_row[s] < 0:
-                continue
-            rest = found
-            while rest != 0:
-                lowest = rest & (~rest + U1)
-                rest ^= lowest
-                n = lo + w * 64 + popcount(lowest - U1)
-                if class_row[s] >= 0:
-                    classes[class_row[s], n % modulus] += 1
-                if hist_row[s] >= 0:
-                    for k in range(len(HIST_PRIMES)):
-                        cell = 0
-                        place = 1
-                        for j in range(sizes[s]):
-                            v = capped_valuation(n + sets[s, j], HIST_PRIMES[k], HIST_CAPS[k])
-                            cell += v * place
-                            place *= HIST_CAPS[k] + 1
-                        hists[hist_row[s], k, cell] += 1
+                    continue
+                part_counts[b, s] += popcount(found)
+                if class_row[s] < 0 and hist_row[s] < 0:
+                    continue
+                rest = found
+                while rest != 0:
+                    lowest = rest & (~rest + U1)
+                    rest ^= lowest
+                    n = lo + w * 64 + popcount(lowest - U1)
+                    if class_row[s] >= 0:
+                        part_classes[b, class_row[s], n % modulus] += 1
+                    if hist_row[s] >= 0:
+                        for k in range(len(HIST_PRIMES)):
+                            cell = 0
+                            place = 1
+                            for j in range(sizes[s]):
+                                v = capped_valuation(n + sets[s, j], HIST_PRIMES[k], HIST_CAPS[k])
+                                cell += v * place
+                                place *= HIST_CAPS[k] + 1
+                            part_hists[b, hist_row[s], k, cell] += 1
+    for b in range(blocks):
+        counts += part_counts[b]
+        classes += part_classes[b]
+        hists += part_hists[b]
 
 
 def pack_bits(flags: npt.NDArray[np.uint8]) -> Words:
@@ -433,6 +485,7 @@ def run(
     *,
     start: Tally | None = None,
     on_checkpoint: Callable[[Tally], None] | None = None,
+    threads: int | None = None,
 ) -> list[Tally]:
     """Count from where ``start`` left off to x_max, a segment at a time.
 
@@ -443,12 +496,19 @@ def run(
         start: The tally to continue from; an empty one if None.
         on_checkpoint: Called with each checkpoint's tally as it is reached,
             to save it; the counting does not wait on anything it returns.
+        threads: How many threads the kernels use; numba's default (every
+            core) if None. The counts do not depend on it.
 
     Returns:
         The tallies at the checkpoints beyond the start, increasing.
     """
     tally = start if start is not None else empty_tally(spec)
     _check_start(spec, tally)
+    # numba.config sets its attributes at import; mypy cannot see them.
+    every_core = int(numba.config.NUMBA_NUM_THREADS)  # type: ignore[attr-defined]
+    numba.set_num_threads(threads if threads is not None else every_core)
+    # A few blocks per thread, so that a slow block does not hold up the rest.
+    blocks = 4 * numba.get_num_threads()
     reach = max(max(h) for h in spec.sets)
     primes = np.array(
         [p for p in primes_up_to(isqrt(spec.x_max + reach)) if p % 4 == 3], dtype=np.int64
@@ -496,6 +556,7 @@ def run(
                 counts,
                 classes,
                 hists,
+                blocks,
             )
             position = end
         snapshot = Tally(

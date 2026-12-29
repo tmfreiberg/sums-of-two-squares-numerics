@@ -460,6 +460,7 @@ def apply_run(
     source: str,
     clock: Callable[[], float],
     report: Callable[[str], None],
+    threads: int | None = None,
 ) -> list[Path]:
     """Count as planned, saving the state at each checkpoint, then write the data files.
 
@@ -469,6 +470,7 @@ def apply_run(
         source: Where the code came from (a commit, say), for the same.
         clock: Seconds, for the progress report.
         report: Called with one line at each checkpoint.
+        threads: How many threads to count with; every core if None.
 
     Returns:
         The data files and the manifest written.
@@ -491,7 +493,7 @@ def apply_run(
         replace_file(out / STATE_NAME, json.dumps(state) + "\n")
         report(f"x = {tally.x}: saved, {clock() - started:.1f} s")
 
-    run(plan.spec, start=plan.start, on_checkpoint=save)
+    run(plan.spec, start=plan.start, on_checkpoint=save, threads=threads)
     comments = [
         f"{program}, source {source}",
         f"n from 1 to {plan.spec.x_max}; spec sha256 {spec_sha}",

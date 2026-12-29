@@ -22,9 +22,9 @@ Commands
 
     uv run sots --version
     uv run sots --help
-    uv run sots count SPEC OUT [--apply]
+    uv run sots count SPEC OUT [--apply] [--threads N]
     uv run sots verify OUT
-    uv run sots crosscheck SPEC
+    uv run sots crosscheck SPEC [--threads N]
 
 Exit status: 0 done, 1 a check failed, 2 could not run.
 
@@ -40,6 +40,8 @@ checks the data files against the manifest. crosscheck counts as a spec
 says twice, by the counter and by an independent numpy sieve that holds
 every n in memory (so x_max is at most 5 * 10^7, about 1 GB), and lists
 every count, class or histogram where the two differ; it writes nothing.
+--threads sets how many threads count (default: every core); the counts
+do not depend on it.
 
 A spec file:
 

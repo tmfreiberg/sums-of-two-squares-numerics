@@ -30,6 +30,7 @@ from sums_of_two_squares_numerics.counter import (
     pack_bits,
     popcount,
     run,
+    sieve_range,
     sieve_segment,
     standard_checkpoints,
     tally_segment,
@@ -174,7 +175,7 @@ def test_the_tally_matches_its_python_original() -> None:
         counts = np.zeros(4, np.int64)
         classes = np.zeros((2, 5), np.int64)
         hists = np.zeros((2, 3, 121), np.int64)
-        kernel(words, length, lo, sets, sizes, class_row, hist_row, 5, counts, classes, hists)
+        kernel(words, length, lo, sets, sizes, class_row, hist_row, 5, counts, classes, hists, 3)
         results.append((counts, classes, hists))
     for a, b in zip(*results, strict=True):
         assert np.array_equal(a, b)
@@ -238,7 +239,31 @@ def test_a_starting_tally_that_does_not_fit_is_refused() -> None:
 def test_the_python_sieve_runs_past_its_last_prime() -> None:
     """With too few primes the loop ends by itself; the S_2 test still holds."""
     tiny = np.array([3], np.int64)
-    assert np.array_equal(python(sieve_segment)(50, 30, tiny), sieve_segment(50, 30, tiny))
+    out = np.zeros(40, np.uint8)
+    python(sieve_range)(50, 30, tiny, out, 10)
+    assert np.array_equal(out[10:], sieve_segment(50, 30, tiny))
+    assert not out[:10].any()
+
+
+def test_the_python_sieve_range_matches_the_reference() -> None:
+    """The serial kernel, run as Python, marks B correctly from 0, at an offset."""
+    out = np.zeros(705, np.uint8)
+    python(sieve_range)(0, 700, PRIMES, out, 5)
+    assert [bool(f) for f in out[5:]] == [is_in_b(n) for n in range(700)]
+
+
+def test_the_counts_do_not_depend_on_the_number_of_threads() -> None:
+    """One thread, two, and every core give the same tallies, chunks spanning segments."""
+    spec = CountSpec(
+        x_max=3 * 10**6 + 17,
+        sets=SETS,
+        histogram_sets=HIST_SETS,
+        class_sets=CLASS_SETS,
+        segment=2_500_001,
+    )
+    one = run(spec, threads=1)
+    assert run(spec, threads=2) == one
+    assert run(spec) == one
 
 
 def test_the_python_tally_skips_words_with_nothing_found() -> None:
@@ -259,6 +284,7 @@ def test_the_python_tally_skips_words_with_nothing_found() -> None:
         counts,
         classes,
         hists,
+        2,
     )
     assert counts.tolist() == [0, 0]
     assert not classes.any()
