@@ -16,6 +16,7 @@ Layout
       tuples.py       normal forms and classes of sets H, admissible sets
       counter.py      the compiled counter: B_H(x), histograms, classes
       runs.py         spec files, run directories, restarting, data files
+      crosscheck.py   the second method: every tally by a numpy sieve
     scripts/gate.py   the checks
     tests/unit/, integration/, e2e/
                       the tiers, marked by folder
@@ -72,7 +73,16 @@ for exclusive creation, and MANIFEST.sha256), resuming an unfinished run,
 and checking a finished one. plan_run only reads; apply_run writes. The
 clock, the progress report and the code's source are passed in.
 
-cli: the command: count (a dry run unless --apply) and verify. It reads
+crosscheck: the second method, ported from the paper repo's
+valuation-class sieve check. Membership by stripping every prime up to
+sqrt(N) (exponent parities at primes 3 mod 4, then the cofactor 1 or a
+prime not 3 mod 4), which shares no logic with the counter's criterion;
+then each set's n, classes and histograms by whole-array numpy, one set
+at a time. It holds every n in memory, so x_max is at most 5 * 10^7.
+compare() runs both and lists each difference.
+
+cli: the command: count (a dry run unless --apply), verify and
+crosscheck. It reads
 the clock and asks git which commit the code is (code_source), and passes
 both to runs.
 

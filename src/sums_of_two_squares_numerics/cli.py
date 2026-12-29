@@ -9,6 +9,9 @@ Subcommands:
   state at each checkpoint, then write the data files. Run again on an
   unfinished directory, it resumes.
 - ``verify OUT``: check a finished run's data files against its manifest.
+- ``crosscheck SPEC``: count as the spec says (x_max at most 5 * 10^7) by
+  the counter and by the second method of ``crosscheck``, and list every
+  difference. It writes nothing.
 
 Without a subcommand it prints its help. It stays thin: it parses, calls
 ``runs``, prints, and turns an expected failure into one line and exit
@@ -28,7 +31,15 @@ from collections.abc import Sequence
 from importlib.metadata import version
 from pathlib import Path
 
-from sums_of_two_squares_numerics.runs import RunError, apply_run, describe, plan_run, verify_run
+from sums_of_two_squares_numerics import crosscheck
+from sums_of_two_squares_numerics.runs import (
+    RunError,
+    apply_run,
+    describe,
+    parse_spec,
+    plan_run,
+    verify_run,
+)
 
 PROG = "sots"
 DIST = "sums-of-two-squares-numerics"
@@ -87,7 +98,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser.
 
     Returns:
-        The parser, with the subcommands count and verify.
+        The parser, with the subcommands count, verify and crosscheck.
     """
     parser = argparse.ArgumentParser(
         prog=PROG,
@@ -112,6 +123,13 @@ def build_parser() -> argparse.ArgumentParser:
         description="Check each data file of a finished run against MANIFEST.sha256.",
     )
     check.add_argument("out", help="the run directory")
+    second = commands.add_parser(
+        "crosscheck",
+        help="compare the counter with a second method (x_max at most 5 * 10^7)",
+        description="Count as the spec says by the counter and by an independent numpy "
+        "sieve, and list every difference. Writes nothing.",
+    )
+    second.add_argument("spec", help="the spec file (TOML)")
     return parser
 
 
@@ -171,6 +189,33 @@ def verify_command(out: str) -> int:
     return 0
 
 
+def crosscheck_command(spec: str) -> int:
+    """Compare the counter with the second method on a spec, and say what was found.
+
+    Args:
+        spec: The spec file, as typed.
+
+    Returns:
+        0 if the two agree, 1 if they differ, 2 if they could not run.
+    """
+    try:
+        parsed = parse_spec(as_path(spec).read_text(encoding="utf-8"))
+        problems = crosscheck.compare(parsed)
+    except (OSError, ValueError) as error:
+        print(f"{PROG} crosscheck: {error}", file=sys.stderr)
+        return 2
+    for problem in problems:
+        print(problem)
+    if problems:
+        return 1
+    print(
+        f"The counter and the second method agree at all {len(parsed.checkpoints)} "
+        f"checkpoints up to {parsed.x_max}: {len(parsed.sets)} sets, "
+        f"{len(parsed.class_sets)} by class, {len(parsed.histogram_sets)} with histograms."
+    )
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the command.
 
@@ -188,5 +233,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return count_command(args.spec, args.out, args.apply)
     if args.command == "verify":
         return verify_command(args.out)
+    if args.command == "crosscheck":
+        return crosscheck_command(args.spec)
     parser.print_help(sys.stdout)
     return 0

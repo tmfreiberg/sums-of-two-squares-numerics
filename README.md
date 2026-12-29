@@ -24,6 +24,7 @@ Commands
     uv run sots --help
     uv run sots count SPEC OUT [--apply]
     uv run sots verify OUT
+    uv run sots crosscheck SPEC
 
 Exit status: 0 done, 1 a check failed, 2 could not run.
 
@@ -35,7 +36,10 @@ end it writes counts.csv, classes.csv and histograms.csv, each once (a
 file that exists is never written over), and MANIFEST.sha256 with their
 checksums. Each data file begins with comment lines ("#") giving the
 program, the commit it came from, the range and the conventions. verify
-checks the data files against the manifest.
+checks the data files against the manifest. crosscheck counts as a spec
+says twice, by the counter and by an independent numpy sieve that holds
+every n in memory (so x_max is at most 5 * 10^7, about 1 GB), and lists
+every count, class or histogram where the two differ; it writes nothing.
 
 A spec file:
 

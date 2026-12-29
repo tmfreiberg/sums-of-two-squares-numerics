@@ -42,3 +42,4 @@ def test_the_readme_spec_example_parses_to_the_sets_it_claims() -> None:
     assert "167 sets" in text
     assert "sots count" in text
     assert "sots verify" in text
+    assert "sots crosscheck" in text

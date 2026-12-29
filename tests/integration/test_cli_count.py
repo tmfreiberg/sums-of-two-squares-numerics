@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from sums_of_two_squares_numerics import cli
+from sums_of_two_squares_numerics import cli, crosscheck
 from sums_of_two_squares_numerics.runs import RunError
 
 SPEC = "x_max = 300\nsets = [[0], [0, 1]]\n"
@@ -58,3 +58,16 @@ def test_the_source_is_a_commit_or_unknown(monkeypatch: pytest.MonkeyPatch) -> N
 
     monkeypatch.setattr(subprocess, "run", no_git)
     assert cli.code_source() == "unknown"
+
+
+def test_crosscheck_agrees_and_reports_failures(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Agreement exits 0 with a summary; a difference exits 1; a missing spec exits 2."""
+    spec = spec_file(tmp_path, SPEC + "histogram_sets = [[0, 1]]\nclass_sets = [[0]]\n")
+    assert cli.main(["crosscheck", str(spec)]) == 0
+    assert "agree at all 21 checkpoints up to 300" in capsys.readouterr().out
+    monkeypatch.setattr(crosscheck, "compare", lambda spec: ["x = 1: differs"])
+    assert cli.main(["crosscheck", str(spec)]) == 1
+    assert capsys.readouterr().out == "x = 1: differs\n"
+    assert cli.main(["crosscheck", str(tmp_path / "missing.toml")]) == 2
