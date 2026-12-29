@@ -15,6 +15,7 @@ Layout
       reference.py    membership in B, r_2, B(x) and B_H(x) by direct loops
       tuples.py       normal forms and classes of sets H, admissible sets
       counter.py      the compiled counter: B_H(x), histograms, classes
+      runs.py         spec files, run directories, restarting, data files
     scripts/gate.py   the checks
     tests/unit/, integration/, e2e/
                       the tiers, marked by folder
@@ -64,7 +65,16 @@ plain Python by the tests (numba keeps it as py_func), so coverage sees
 what is compiled. Arithmetic in the kernels stays in uint64 or int64:
 numba turns a mix of the two into a float.
 
-cli: the command, unchanged so far: --version and --help.
+runs: the spec file (TOML; sets listed, or generated as pairs or
+admissible sets), the run directory (spec.toml, state.json replaced whole
+at each checkpoint, then counts.csv, classes.csv, histograms.csv opened
+for exclusive creation, and MANIFEST.sha256), resuming an unfinished run,
+and checking a finished one. plan_run only reads; apply_run writes. The
+clock, the progress report and the code's source are passed in.
+
+cli: the command: count (a dry run unless --apply) and verify. It reads
+the clock and asks git which commit the code is (code_source), and passes
+both to runs.
 
 
 Dependencies
@@ -83,8 +93,13 @@ counter.run(spec): primes 3 mod 4 up to sqrt(x_max + max h) from arith;
 then, segment by segment up to each checkpoint, sieve_segment (one byte
 per n, reaching max h past the segment), pack_bits, tally_segment into
 the running totals; at a checkpoint a Tally is made and handed to the
-callback. A command that writes the tallies to files is to come
-(backlog item 4).
+callback.
+
+sots count SPEC OUT --apply: cli parses; runs.plan_run reads the spec
+and the run directory (new, or unfinished and resumed); runs.apply_run
+writes spec.toml, then calls counter.run with a callback that appends
+each tally and replaces state.json; at the end it formats the tallies as
+rows, writes the three CSV files once each, and the manifest.
 
 
 Testing
@@ -100,4 +115,7 @@ S({0,1}) and S({0,1,2}) and the reflection pair's 3/2 at 2;
 admissibility against whether any n <= 3000 occurs. The counter against
 one-at-a-time counts at every checkpoint, for segment lengths of 7, 64,
 1000 and 4999, and near 10^12. The integration tier
-checks the docs; the e2e tier runs the command.
+checks the docs, and runs real run directories in tmp_path: files
+against the reference counts, an interrupted run resumed to the same
+bytes as an unbroken one, refusals, verify. The e2e tier runs the
+command in a child process.

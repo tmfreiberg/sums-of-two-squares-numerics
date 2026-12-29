@@ -22,8 +22,37 @@ Commands
 
     uv run sots --version
     uv run sots --help
+    uv run sots count SPEC OUT [--apply]
+    uv run sots verify OUT
 
 Exit status: 0 done, 1 a check failed, 2 could not run.
+
+count reads a spec file (TOML) and says what it would count, writing
+nothing; with --apply it counts B(x) and B_H(x) exactly for n from 1 to
+x_max, saving its state in the run directory OUT at each checkpoint. Run
+again on an unfinished OUT, it resumes from the last checkpoint. At the
+end it writes counts.csv, classes.csv and histograms.csv, each once (a
+file that exists is never written over), and MANIFEST.sha256 with their
+checksums. Each data file begins with comment lines ("#") giving the
+program, the commit it came from, the range and the conventions. verify
+checks the data files against the manifest.
+
+A spec file:
+
+    x_max = 1000000000
+    sets = [[0], [0, 1, 2], [0, 1, 4], [0, 3, 4]]
+    pairs_up_to = 100          # adds {0, h} for 1 <= h <= 100
+    admissible = [[3, 12]]     # adds the admissible triples in [0, 12]
+    histogram_sets = [[0], [0, 1], [0, 2], [0, 9], [0, 1, 2]]
+    class_sets = [[0], [0, 1], [0, 2], [0, 5]]
+    modulus = 5                # residue classes of n, for class_sets
+    checkpoints = []           # empty: j * 10^m (j = 1..9) and x_max
+    segment = 16777216         # how many n are sieved at a time
+
+Sets are written from 0 upwards. histogram_sets get, for p = 2, 3, 5, the
+counts of (nu_p(n + h_1), ..., nu_p(n + h_k)), capped at 10, 6 and 6.
+The counter needs about 3 seconds per 10^8 on one core for the 167 sets
+of this example (measured once, on one machine).
 
 
 Checks
