@@ -1,0 +1,50 @@
+# Paths that only ever exist at the root are anchored with a leading /, so
+# that a folder of the same name deeper down (a template's, say) is not
+# ignored with them.
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+/.venv/
+*.egg-info/
+/build/
+/dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.env
+
+# ---- Snapshot output ----
+# Written by the snapshot command; one zip, rebuilt by one command.
+/snapshot/
+
+# ---- Gate output ----
+# Regenerable output: the last gate's (tmp/gate.txt), commit-message drafts.
+/tmp/
+
+# ---- Coding agents ----
+# One machine's settings for a coding agent in this folder, never shared.
+/.claude/settings.local.json
+
+# ---- Update zips ----
+# Temporary archives, extracted in place and then deleted.
+/*-update-*.zip
+
+# ---- Local working material ----
+# Working material kept beside the project, excluded from version control
+# by this file (not by .git/info/exclude).
+/excluded/
+
+# ---- Local notes ----
+# Local notes, not part of this project.
+/sums-of-two-squares-numerics-private/
+
+# ---- Office lock files ----
+~$*
+
+# ---- OS ----
+.DS_Store
+Thumbs.db
+desktop.ini

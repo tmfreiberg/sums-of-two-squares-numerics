@@ -1,0 +1,36 @@
+sums-of-two-squares-numerics: developer guide
+=============================================
+
+How the code is laid out, what each part does, and how a run flows through
+it.
+
+
+Layout
+------
+
+    src/sums_of_two_squares_numerics/cli.py        the command: parse, call, print
+    scripts/gate.py               the checks
+    tests/unit/, integration/,    the tiers, marked by folder
+      e2e/
+
+# Each module the project adds, with its job, one line each.
+
+
+The parts
+---------
+
+# What each module does and refuses to do, as the code grows.
+
+
+How a run flows
+---------------
+
+# The path of a typical command through the modules.
+
+
+Testing
+-------
+
+Tiers are folders, marked by tests/conftest.py.
+
+# What each tier covers here, and any fixtures worth knowing.

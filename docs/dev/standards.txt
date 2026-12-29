@@ -1,0 +1,187 @@
+standards.txt -- how the code, the tests and the documents are written
+======================================================================
+
+Version 2026.12.29.1. ASCII only. Replaced whole when the template it
+comes from changes; a rule this project breaks on purpose is named in
+its notes, never edited here.
+
+
+Each rule says why, where that is not plain, and how it is checked:
+[gate] a step of the gate, [test] a test in this repo, [verify] a check of
+the repo tools' verify, [review] judgement, by the author or an assistant.
+
+Sections 3, 4 and 6 on. (1, 2 and 5, how the work itself is organised,
+are kept with the notes.) Read this before writing code; an agent's
+AGENTS.md points here.
+
+
+3. Documentation
+----------------
+
+3.1  Internal docs and notes are plain text: .txt, ASCII, LF, lines of at
+     most 79 characters, headings in setext style (a title underlined with
+     =, a section with -), lists with "-", code and commands indented four
+     spaces. They are read as text, and text needs no renderer. A file
+     copied whole from another project, and a list of commands, keep their
+     own width. [gate: hygiene; review]
+3.2  Markdown only where a renderer is the reader: the README and guides of
+     a public repo on GitHub. Write it to read as text as well: setext
+     headings, indented code, no HTML; and beside each X.md keep X.txt
+     with the same bytes, for reading without a renderer. AGENTS.md and
+     CLAUDE.md, whose names the coding agents fix, need no copy. [gate:
+     hygiene; review]
+3.3  The developer guide, docs/dev/architecture.txt: the layout, each
+     module's job, how a run flows through them, how it is tested. Written
+     as the code is, in the same piece of work. [review; the snapshot warns
+     when it goes ten commits unchanged]
+3.4  A change is done when the gate passes and its docstrings, the developer
+     guide, the user docs and the backlog say what changed. [review]
+3.5  The README says what the repo is and is not, how to install it, how
+     to run it and how to run the gate, and names every command. [test]
+3.6  Prose is plain: full sentences, concrete nouns, no filler, no sales
+     language. No em or en dashes ("--" where a dash is needed), no
+     typographic quotes. Say what something does not do as readily as what
+     it does. [review]
+3.7  A heading with nothing to say yet keeps its prompt (a line starting
+     with #), never invented text, which a later reader takes for a
+     decision. [review]
+
+
+4. Git and files
+----------------
+
+4.1  LF everywhere: .gitattributes holds "* text=auto eol=lf"; CRLF only for
+     .bat and .cmd; -text for a file whose exact bytes are its content.
+     [gate: hygiene; verify]
+4.2  .gitignore is in sections ("# ---- Name ----"), each with a comment
+     saying why. A path that only exists at the root is anchored ("/tmp/").
+     Never a blanket *.pdf or docs/. Rules live in the tracked .gitignore,
+     never in .git/info/exclude. Ignored material worth keeping goes in
+     excluded/. [review]
+4.3  One concern per commit: a subject in the imperative, a body saying what
+     changed and why. The gate passes at every commit. [review]
+4.4  No secrets in the repo: keys in an ignored .env, a tracked .env.example
+     with names only. The snapshot refuses secrets by name. [review]
+4.5  Examples, fixtures and docstrings use invented people, places and
+     records. A real one needed as an example is a sensitive path, never
+     tracked. [review]
+
+
+6. Python
+---------
+
+6.1  The environment: uv, and .venv in the repo root, made with
+     "uv venv --prompt <name> --python <version>", the version also in
+     .python-version. uv.lock is committed. Dev tools are in
+     [dependency-groups] dev, which "uv sync" installs by default; an extra
+     vanishes the next time uv rebuilds .venv. A virtualenv is never moved
+     or renamed: delete it and rebuild it. [gate: uv run --locked]
+6.2  Declared dependencies are what the code imports, never a freeze, with
+     lower bounds only. The standard library first; a new dependency is
+     named, with its reason, in the developer guide. A change to the
+     dependencies comes with the uv.lock it was tested with. [gate: deptry]
+6.3  The src layout, one package. The command line is thin: it parses, calls
+     a function that can be tested without it, and prints. [review]
+6.4  Style is ruff's, as configured in pyproject.toml: line length 100, ruff
+     format. Modern syntax for the oldest Python in requires-python. A noqa
+     or type: ignore names its code and has its reason beside it. [gate]
+6.5  Every function is fully annotated; mypy is strict on src, tests and
+     scripts. Frozen dataclasses and enums rather than loose dicts and
+     tuples passed between functions. [gate]
+6.6  Every module, class and function has a docstring in the style below,
+     private helpers too where the name does not say it all. The summary
+     line is one sentence in the imperative. Types live in the signature,
+     never in the docstring, which says what a value means, its units and
+     limits, and every exception a caller should expect. A module docstring
+     says what the module is for, what it refuses to do, and how it relates
+     to its neighbours: it is the quickest way into the code. An example is
+     a doctest, which the gate runs, or is left out. [gate: ruff D,
+     pydoclint, doctests]
+
+     This repo's docstrings are in Google style:
+
+         def parse_collected(output: str) -> int | None:
+             """Read how many tests pytest selected from its output.
+
+             Only a line that starts with the count is read, from the end:
+             a test's own name may hold the same words.
+
+             Args:
+                 output: pytest's output from "--collect-only -q".
+
+             Returns:
+                 The number selected, or None if no line gives it.
+
+             Raises:
+                 ValueError: If the output is empty.
+
+             Example:
+                 >>> parse_collected("3/20 tests collected in 0.1s")
+                 3
+             """
+
+6.7  Comments say why, never what: a trap that was hit once, an invariant
+     the reader cannot see from here, the reason the obvious alternative was
+     rejected. No commented-out code. [review]
+6.8  Errors are specific exceptions, with messages that say what was
+     expected and what was found. Nothing is swallowed. A batch collects
+     the failure of one item and goes on. [review]
+6.9  A command that writes or deletes is a dry run unless given --apply. It
+     never deletes or replaces a file the user did not name. Planning
+     touches no files, so the dry run and the real run share one path.
+     [review; test]
+6.10 Logic is kept apart from input and output: the clock, the paths and
+     any client are passed in, so the logic is tested without a disk or a
+     network. [review]
+
+
+7. Tests
+--------
+
+7.1  Everything ships with tests. A bug gets its failing test first, then
+     its fix. [review]
+7.2  Tiers, one folder each under tests/, marked by tests/conftest.py from
+     the folder [gate: --strict-markers]:
+
+       unit         one function: no files, no subprocess, no network
+       integration  parts together: tmp_path, git, subprocesses; external
+                    tools stood in for behind a Protocol
+       e2e          the command as a user runs it, in a child process, its
+                    exit status and messages included
+       network      marked by hand; needs the network or another
+                    machine; never part of the gate
+
+7.3  A test's name is a sentence stating the behaviour; its one-line
+     docstring says what is claimed. A failing test says what broke without
+     being opened. [gate: ruff D]
+7.4  The coverage floor is 90 per cent, branches included, on the gate's
+     own pytest command. In pyproject.toml it would fail any run of a
+     subset, one file or one tier. [gate]
+7.5  Construct rather than mock; to stand in for an engine, replace it
+     whole behind a Protocol rather than mocking its calls. [review]
+7.6  Tests make their own data, in tmp_path, invented (4.5); they fix their
+     own line endings, locale and time zone; each has its own git
+     configuration. Warnings are errors. [gate]
+7.7  A numerical claim is checked against something that did not produce
+     it, with the tolerance stated. [review]
+
+
+8. Windows
+----------
+
+The project is developed on Windows, in Git Bash; a run on Linux proves
+none of the following. The gate on Windows is the test.
+
+8.1  Text is written with newline="\n": write_text writes CRLF on Windows.
+8.2  Input to a subprocess goes as bytes: in text mode each newline sent
+     becomes CRLF.
+8.3  "python -I" ignores every PYTHON* variable, PYTHONIOENCODING included:
+     add "-X utf8" where the encoding of the output matters.
+8.4  Output to a console tolerates what it cannot encode
+     (stream.reconfigure(errors="replace")); tools whose output is captured
+     get PYTHONIOENCODING=utf-8.
+8.5  A rename or delete retries on PermissionError: indexers, antivirus and
+     sync clients hold new files for a moment.
+8.6  A command that takes paths accepts /c/... as well as C:/...
+8.7  grep in Git Bash does not see a CR at a line's end without -U; count
+     line endings with "git ls-files --eol".

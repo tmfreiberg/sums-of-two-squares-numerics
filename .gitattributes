@@ -1,0 +1,2 @@
+# LF everywhere: git normalises line endings, core.autocrlf stays false.
+* text=auto eol=lf

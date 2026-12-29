@@ -1,0 +1,37 @@
+# The gate on every push to main and every pull request, on the lowest and
+# the highest Python the package supports. Every job installs from uv.lock.
+# Actions are pinned to full versions; Dependabot moves them, monthly.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  # A newer push to a pull request cancels the older run; on main, never.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The lowest is requires-python's; add newer ones as they are supported.
+        python: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run --locked python scripts/gate.py

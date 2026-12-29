@@ -1,0 +1,21 @@
+# Python: security updates only. Dependabot's uv support always raises the
+# lowest versions pyproject.toml allows to the newest release, whatever
+# versioning-strategy says, which a package's users would pay for; uv.lock
+# holds the versions, refreshed by "uv lock --upgrade" and the gate. With
+# open-pull-requests-limit 0 no routine pull request opens, and security
+# updates (enabled in the repository's settings) still do.
+# Actions: one grouped pull request a month. Read its list before merging.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

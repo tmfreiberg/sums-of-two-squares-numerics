@@ -1,0 +1,95 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sums-of-two-squares-numerics"
+version = "0.1.0"
+description = "Numerical data on sums of two squares to test theory and conjectures."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Tristan Freiberg" }]
+# What the code imports, never a freeze; lower bounds only.
+dependencies = []
+
+[project.scripts]
+sots = "sums_of_two_squares_numerics.cli:main"
+
+[project.urls]
+Repository = "https://github.com/tmfreiberg/sums-of-two-squares-numerics"
+
+[dependency-groups]
+dev = [
+    "deptry>=0.24",
+    "mypy>=1.18",
+    "pydoclint>=0.7",
+    "pytest>=8.4",
+    "pytest-cov>=7.0",
+    "ruff>=0.14",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sums_of_two_squares_numerics"]
+
+# ---------------------------------------------------------------- ruff
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["B", "C4", "D", "E", "F", "I", "N", "PT", "PTH", "RUF", "SIM", "UP", "W"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+# ---------------------------------------------------------------- mypy
+
+[tool.mypy]
+strict = true
+warn_unreachable = true
+files = ["src", "tests", "scripts"]
+
+# ------------------------------------------------------------ pydoclint
+
+[tool.pydoclint]
+style = "google"
+arg-type-hints-in-docstring = false
+check-return-types = false
+check-yield-types = false
+skip-checking-short-docstrings = false
+check-class-attributes = true
+allow-init-docstring = true
+
+# --------------------------------------------------------------- pytest
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests", "src"]
+addopts = ["--doctest-modules", "--import-mode=importlib", "--strict-config", "--strict-markers", "-ra"]
+# tests/conftest.py marks every test by its folder.
+markers = [
+    "unit: one function, no files, no subprocess",
+    "integration: several parts together; tmp_path, git and subprocesses allowed",
+    "e2e: the command as a user runs it, in a child process",
+    "network: needs the network or another machine; never part of the gate",
+]
+xfail_strict = true
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source = ["sums_of_two_squares_numerics"]
+branch = true
+
+[tool.coverage.report]
+# The 90 per cent floor is on the gate's own command.
+show_missing = true
+skip_covered = true
+
+# --------------------------------------------------------------- deptry
+
+[tool.deptry]
+known_first_party = ["sums_of_two_squares_numerics"]
