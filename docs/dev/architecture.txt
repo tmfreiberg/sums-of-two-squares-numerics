@@ -14,6 +14,7 @@ Layout
       local.py        S_p, delta_p, delta_H(p), local factors, admissibility
       reference.py    membership in B, r_2, B(x) and B_H(x) by direct loops
       tuples.py       normal forms and classes of sets H, admissible sets
+      counter.py      the compiled counter: B_H(x), histograms, classes
     scripts/gate.py   the checks
     tests/unit/, integration/, e2e/
                       the tiers, marked by folder
@@ -50,14 +51,40 @@ tuples: translation, dilation by primes 1 mod 4 (both keep S(H)) and
 reflection (which changes the factor at 2, so canonical takes it only
 when asked); the admissible sets in a window, and their classes.
 
+counter: the compiled counter (numba). A segment of n is sieved by the
+paper's criterion into one byte per n, packed into 64-bit words; for each
+set H the words shifted by each h are ANDed and counted with a popcount,
+64 values of n at a time. For the sets that ask, each n found is also
+tallied by n mod a modulus (5 for the DDNS2022 check) and by its capped
+valuations at 2, 3, 5 (caps 10, 6, 6): one histogram per prime, joint over
+the h. Segments end at every checkpoint, so each checkpoint's counts are
+exact. run() keeps the totals in a Tally, can start from one, and calls
+back at each checkpoint; it touches no disk. Every kernel is also run as
+plain Python by the tests (numba keeps it as py_func), so coverage sees
+what is compiled. Arithmetic in the kernels stays in uint64 or int64:
+numba turns a mix of the two into a float.
+
 cli: the command, unchanged so far: --version and --help.
+
+
+Dependencies
+------------
+
+    numpy    arrays for the sieve and the packed words (counter)
+    numba    compiles the counter's kernels; pure Python is far too slow
+             past 10^8. 0.68 caps numpy below 2.6, so uv.lock holds
+             numpy 2.5 for now.
 
 
 How a run flows
 ---------------
 
-# The path of a typical command through the modules, once the counter
-# and its command exist (backlog item 4).
+counter.run(spec): primes 3 mod 4 up to sqrt(x_max + max h) from arith;
+then, segment by segment up to each checkpoint, sieve_segment (one byte
+per n, reaching max h past the segment), pack_bits, tally_segment into
+the running totals; at a checkpoint a Tally is made and handed to the
+callback. A command that writes the tallies to files is to come
+(backlog item 4).
 
 
 Testing
@@ -70,5 +97,7 @@ membership and r_2 against lattice points listed by brute force; delta_H(p)
 against residues mod p^alpha counted from the definition, with the gap
 bounded by k p^(1 - alpha); local factors against the closed forms of
 S({0,1}) and S({0,1,2}) and the reflection pair's 3/2 at 2;
-admissibility against whether any n <= 3000 occurs. The integration tier
+admissibility against whether any n <= 3000 occurs. The counter against
+one-at-a-time counts at every checkpoint, for segment lengths of 7, 64,
+1000 and 4999, and near 10^12. The integration tier
 checks the docs; the e2e tier runs the command.

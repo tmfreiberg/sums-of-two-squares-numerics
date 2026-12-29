@@ -12,7 +12,10 @@ license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Tristan Freiberg" }]
 # What the code imports, never a freeze; lower bounds only.
-dependencies = []
+dependencies = [
+    "numba>=0.68",
+    "numpy>=2.0",
+]
 
 [project.scripts]
 sots = "sums_of_two_squares_numerics.cli:main"
@@ -52,6 +55,11 @@ convention = "google"
 strict = true
 warn_unreachable = true
 files = ["src", "tests", "scripts"]
+
+[[tool.mypy.overrides]]
+# numba ships no type information; counter.py wraps its decorator in a typed one.
+module = ["numba", "numba.*"]
+ignore_missing_imports = true
 
 # ------------------------------------------------------------ pydoclint
 
