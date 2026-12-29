@@ -8,24 +8,56 @@ it.
 Layout
 ------
 
-    src/sums_of_two_squares_numerics/cli.py        the command: parse, call, print
-    scripts/gate.py               the checks
-    tests/unit/, integration/,    the tiers, marked by folder
-      e2e/
-
-# Each module the project adds, with its job, one line each.
+    src/sums_of_two_squares_numerics/
+      cli.py          the command: parse, call, print
+      arith.py        primes, factorization, valuations, chi_4
+      local.py        S_p, delta_p, delta_H(p), local factors, admissibility
+      reference.py    membership in B, r_2, B(x) and B_H(x) by direct loops
+      tuples.py       normal forms and classes of sets H, admissible sets
+    scripts/gate.py   the checks
+    tests/unit/, integration/, e2e/
+                      the tiers, marked by folder
 
 
 The parts
 ---------
 
-# What each module does and refuses to do, as the code grows.
+The reference layer (arith, local, reference, tuples) is pure Python,
+standard library only, exact (integers and fractions, no floating point)
+and slow on purpose. It is what the compiled counter and the
+high-precision series will be checked against; nothing in it is checked
+by them.
+
+arith: trial division and a plain sieve. Knows nothing about sums of two
+squares.
+
+local: the local sets S_p and their densities. delta_H(p) is computed
+exactly by splitting Z_p into p-adic balls until each ball decides every
+h; the closed forms used at the leaves are in _tail. local_factor is
+delta_H(p) / delta_p^k, the factor of S(H) at p. Admissibility is decided
+at 2 and the primes 3 mod 4 up to k (obstruction_primes says why no
+others can obstruct); the paper's narrower range, p <= k/2, is checked by
+a test, not assumed. It does no infinite products: S(H) itself, and
+S(H; u), are for the high-precision module (backlog item 6).
+
+reference: membership in B two ways, from the factorization and by the
+paper's sieve criterion (S_2 and S_p for p <= sqrt(n) only, which the
+counter will use); r_2 from the divisor sum; B(x) and B_H(x) as loops.
+Convention: B holds 0; B(x) and B_H(x) count n from 1 to x; a negative
+n + h is not in B.
+
+tuples: translation, dilation by primes 1 mod 4 (both keep S(H)) and
+reflection (which changes the factor at 2, so canonical takes it only
+when asked); the admissible sets in a window, and their classes.
+
+cli: the command, unchanged so far: --version and --help.
 
 
 How a run flows
 ---------------
 
-# The path of a typical command through the modules.
+# The path of a typical command through the modules, once the counter
+# and its command exist (backlog item 4).
 
 
 Testing
@@ -33,4 +65,10 @@ Testing
 
 Tiers are folders, marked by tests/conftest.py.
 
-# What each tier covers here, and any fixtures worth knowing.
+Unit tests check each claim against a method the code does not use:
+membership and r_2 against lattice points listed by brute force; delta_H(p)
+against residues mod p^alpha counted from the definition, with the gap
+bounded by k p^(1 - alpha); local factors against the closed forms of
+S({0,1}) and S({0,1,2}) and the reflection pair's 3/2 at 2;
+admissibility against whether any n <= 3000 occurs. The integration tier
+checks the docs; the e2e tier runs the command.
