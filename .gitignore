@@ -20,6 +20,11 @@ htmlcov/
 # Written by the snapshot command; one zip, rebuilt by one command.
 /snapshot/
 
+# ---- Run state ----
+# A run's restart file, replaced at each checkpoint; the finished run's
+# data files (kept) hold the same counts.
+/runs/*/state.json
+
 # ---- Gate output ----
 # Regenerable output: the last gate's (tmp/gate.txt), commit-message drafts.
 /tmp/
