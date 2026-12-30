@@ -290,6 +290,7 @@ def refined(
     counts: Counts,
     sets: Sequence[tuple[int, ...]] = REFINED_SETS,
     xs: Sequence[int] = PAPER_XS,
+    endpoint: Fraction = THIRD,
 ) -> Table:
     """Return the paper's table of the refined conjecture against the data.
 
@@ -305,6 +306,9 @@ def refined(
         counts: As read_counts returns; must hold B(x), the set {0}.
         sets: The sets H, each of two or more elements.
         xs: The x, checkpoints of the run (j * 10^m).
+        endpoint: The top of the u integral in rho: 1/3 (the paper's rho)
+            or 1/2; both I_H and I_{0} use it. Columns 1, 2 and 4 do not
+            depend on it.
 
     Returns:
         One row per H and x.
@@ -312,16 +316,25 @@ def refined(
     Raises ValueError, from ``count_of`` or ``power_of_ten``, if the run
     lacks a count or an x is not a checkpoint j * 10^m.
     """
+    half = endpoint == HALF
+    floats = [float(x) for x in xs]
+    models = (
+        integral_h((0,), floats, n=HALF_NODES, endpoint=HALF)
+        if half
+        else [_integral_b_at(x) for x in xs]
+    )
     rows = []
     for h_set in sets:
         k = len(h_set)
         s = float(singular_series(list(h_set)))
         d, e = (float(value) for value in correction_terms(h_set))
-        values = integral_h(h_set, [float(x) for x in xs])
-        for x, i_h in zip(xs, values, strict=True):
+        values = (
+            integral_h(h_set, floats, n=HALF_NODES, endpoint=HALF)
+            if half
+            else integral_h(h_set, floats)
+        )
+        for x, i_h, model in zip(xs, values, models, strict=True):
             log_x = math.log(x)
-            with mp.workdps(30):
-                model = float(integral_b(x))
             b = count_of(counts, (0,), x)
             b_h = count_of(counts, h_set, x)
             cells = (
@@ -334,8 +347,10 @@ def refined(
             rows.append(
                 ("{" + set_name(h_set) + "}", power_of_ten(x), *(f"{c:.{DIGITS}f}" for c in cells))
             )
+    rho = "rho_{1/2}" if half else "rho = rho_{1/3}"
     return Table(
-        title="The refined conjecture against the data: B_H / (x S(H) d(x)^k), predicted, seen",
+        title="The refined conjecture against the data: B_H / (x S(H) d(x)^k), predicted, seen"
+        + (", rho_{1/2}" if half else ""),
         header=(
             "set",
             "x",
@@ -351,6 +366,80 @@ def refined(
             "integral: I_H(x)/(x S(H) (I_0(x)/x)^k); observed: B_H(x)/(x S(H) (B(x)/x)^k)",
             "count/integral: B_H(x)/I_H(x); integrals to about 1e-13 relative; nothing fitted",
             "counts: n from 1 to x, 0 in B, from the run's counts.csv",
+            f"I_H and I_0 = int_2^x rho with {rho}",
+        ),
+    )
+
+
+def _integral_b_at(x: int) -> float:
+    """Return I_{0}(x) = int_2^x rho(t) dt with the paper's rho, at 30 digits.
+
+    Args:
+        x: At least 2.
+
+    Returns:
+        I_{0}(x).
+    """
+    with mp.workdps(30):
+        return float(integral_b(x))
+
+
+def refined_half(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = REFINED_SETS,
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return the refined table with rho_{1/2} in I_H and I_{0}: see ``refined``.
+
+    Args:
+        counts: As read_counts returns; must hold B(x).
+        sets: The sets H, each of two or more elements.
+        xs: The x, checkpoints of the run.
+
+    Returns:
+        One row per H and x.
+    """
+    return refined(counts, sets, xs, endpoint=HALF)
+
+
+def refined_excess(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = REFINED_SETS,
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return B_H/I_H - 1, in percent, with rho_{1/3} and rho_{1/2}, for {0} and each H.
+
+    Args:
+        counts: As read_counts returns; must hold B(x).
+        sets: The sets H; {0} is put first.
+        xs: The x, checkpoints of the run.
+
+    Returns:
+        One row per set and x.
+    """
+    floats = [float(x) for x in xs]
+    rows = []
+    for h_set in [(0,), *(h for h in sets if h != (0,))]:
+        third = [_integral_b_at(x) for x in xs] if h_set == (0,) else integral_h(h_set, floats)
+        half = integral_h(h_set, floats, n=HALF_NODES, endpoint=HALF)
+        for x, a, b_ in zip(xs, third, half, strict=True):
+            count = count_of(counts, h_set, x)
+            rows.append(
+                (
+                    "{" + set_name(h_set) + "}",
+                    power_of_ten(x),
+                    str(count),
+                    f"{100 * (count / a - 1):.5f}",
+                    f"{100 * (count / b_ - 1):.5f}",
+                )
+            )
+    return Table(
+        title="B_H/I_H - 1 in percent, rho = rho_{1/3} and rho_{1/2}",
+        header=("set", "x", "count", "excess 1/3 (%)", "excess 1/2 (%)"),
+        rows=tuple(rows),
+        notes=(
+            "excess: 100 (B_H(x)/I_H(x) - 1); for {0}, I_H = I_0 = int_2^x rho",
+            "counts: n from 1 to x, 0 in B, from the run's counts.csv; nothing fitted",
         ),
     )
 
@@ -742,6 +831,14 @@ REFINED_LATEX = (
     "integral",
     "observed",
     "$B_H/I_H$",
+)
+
+REFINED_EXCESS_LATEX = (
+    "$H$",
+    "$x$",
+    "$B_H(x)$",
+    "excess, $\\rho_{1/3}$ (\\%)",
+    "excess, $\\rho_{1/2}$ (\\%)",
 )
 
 RESIDUALS_FROM = 1000
@@ -1784,6 +1881,8 @@ REFLECTION_LATEX = (
 TABLES = {
     "main-terms": (main_terms, MAIN_TERMS_LATEX),
     "refined": (refined, REFINED_LATEX),
+    "refined-half": (refined_half, REFINED_LATEX),
+    "refined-excess": (refined_excess, REFINED_EXCESS_LATEX),
     "pairs": (pairs, PAIRS_LATEX),
     "pairs-summary": (pairs_summary, PAIRS_SUMMARY_LATEX),
     "split-pairs": (split_pairs, SPLIT_LATEX),
@@ -1804,6 +1903,8 @@ TABLES = {
 DEFAULT_SETS = {
     "main-terms": MAIN_TERM_SETS,
     "refined": REFINED_SETS,
+    "refined-half": REFINED_SETS,
+    "refined-excess": REFINED_SETS,
     "pairs": PAIR_SETS,
     "pairs-summary": PAIR_SETS,
     "split-pairs": SPLIT_SETS,

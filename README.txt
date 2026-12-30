@@ -57,6 +57,9 @@ the defaults are the paper's. The tables:
     refined      the predicted ratio to first and second order in
                  1/log x (exact D_H, E_H), by the integral, the observed
                  ratio, and B_H/I_H; for {0,1} and {0,1,2}
+    refined-half the same with rho_{1/2} in I_H and I_0
+    refined-excess  B_H/I_H - 1 in percent, rho_{1/3} and rho_{1/2},
+                 for {0} and the refined sets
     pairs        (R_h/sigma(h) - 1) log x for {0,h}, h <= 100, where R_h
                  = B_{0,h}/B_{0,1} and sigma(h) = S({0,h})/S({0,1}),
                  against D_{0,h} - D_{0,1}, the second order and the
@@ -119,7 +122,8 @@ The files in results/ were made by
 
 and the same for pairs, pairs-summary, split-pairs and reflection, each
 to results/NAME-1e12.csv and .tex (also endpoint-share, two-adic-cap,
-excess-root-x, pairs-root-x, pairs-squarefree,
+excess-root-x, pairs-root-x, pairs-squarefree, refined-half,
+refined-excess (at --x 1000000000 --x 9000000000 --x 1000000000000),
 pair-families, single-families, sign-test, sign-exact and sign-zeros,
 the last three from runs/sign-1e12); residuals and endpoint to their
 CSV only; and

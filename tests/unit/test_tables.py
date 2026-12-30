@@ -127,6 +127,28 @@ def test_refined_from_counts_equal_to_the_integrals() -> None:
         refined({}, [(0, 1)], [10**6])
 
 
+def test_refined_half_moves_only_the_integral_columns() -> None:
+    """rho_{1/2}: columns 1, 2, 4 as with rho_{1/3}; counts at its integrals give ratio 1."""
+    from sums_of_two_squares_numerics.integrals import HALF
+    from sums_of_two_squares_numerics.tables import HALF_NODES, refined_excess, refined_half
+
+    xs = [10**6, 9 * 10**9]
+    counts = {}
+    for x in xs:
+        counts[(x, "0")] = round(integral_h((0,), [float(x)], n=HALF_NODES, endpoint=HALF)[0])
+        counts[(x, "0 1")] = round(integral_h((0, 1), [float(x)], n=HALF_NODES, endpoint=HALF)[0])
+    half = refined_half(counts, [(0, 1)], xs)
+    third = refined(counts, [(0, 1)], xs)
+    for a, b in zip(half.rows, third.rows, strict=True):
+        assert (a[2], a[3], a[5]) == (b[2], b[3], b[5])
+        assert a[4] != b[4]
+        assert float(a[6]) == pytest.approx(1, abs=1e-5)
+        assert float(b[6]) > 1
+    excess = refined_excess(counts, [(0, 1)], xs)
+    assert [row[0] for row in excess.rows] == ["{0}", "{0}", "{0 1}", "{0 1}"]
+    assert all(abs(float(row[4])) < 1e-3 < float(row[3]) for row in excess.rows)
+
+
 def test_a_pair_point_follows_the_expansion() -> None:
     """With invented S, D, E, I and B, each column is the formula the module states."""
     from sums_of_two_squares_numerics.tables import _pair_point, _SetData
