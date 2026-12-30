@@ -126,3 +126,25 @@ def test_table_refuses_a_run_that_fails_verification_or_lacks_an_x(tmp_path: Pat
     edited = command("table", "main-terms", str(out), "--x", "1000")
     assert edited.returncode == 1
     assert "fails verification" in edited.stderr
+
+
+def test_plot_draws_from_a_run_and_saves_only_with_apply(tmp_path: Path) -> None:
+    """A dry run reports the residuals and writes nothing; --apply saves a PDF and a PNG."""
+    spec = tmp_path / "spec.toml"
+    spec.write_text("x_max = 20000\nsets = [[0], [0, 1]]\n", encoding="utf-8", newline="\n")
+    out = tmp_path / "run"
+    assert command("count", str(spec), str(out), "--apply").returncode == 0
+    pdf, png = tmp_path / "r.pdf", tmp_path / "r.png"
+    args = ["plot", "residuals", str(out), str(pdf), str(png), "--set", "0", "--set", "0 1"]
+    dry = command(*args)
+    assert dry.returncode == 0, dry.stderr
+    assert "{0 1}: 11 checkpoints from 1000 to 20000" in dry.stdout
+    assert not pdf.exists()
+    real = command(*args, "--apply")
+    assert real.returncode == 0, real.stderr
+    assert pdf.read_bytes().startswith(b"%PDF")
+    assert png.read_bytes().startswith(b"\x89PNG")
+    assert command("plot", "residuals", str(out), "--apply").returncode == 2
+    bad = command("plot", "residuals", str(out), str(tmp_path / "r.svg"))
+    assert bad.returncode == 2
+    assert ".pdf or .png" in bad.stderr

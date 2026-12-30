@@ -15,6 +15,9 @@ Subcommands:
 - ``table NAME RUN``: make one of the paper's tables from a finished run's
   counts (the run is verified first) and print it; with ``--apply``, also
   write it to the CSV and LaTeX files named by ``--csv`` and ``--tex``.
+- ``plot residuals RUN FILE...``: draw the residual plots from a finished
+  run's counts (verified first); with ``--apply``, save them to each FILE
+  named (.pdf or .png).
 
 Without a subcommand it prints its help. It stays thin: it parses, calls
 ``runs``, prints, and turns an expected failure into one line and exit
@@ -36,7 +39,7 @@ from collections.abc import Sequence
 from importlib.metadata import version
 from pathlib import Path
 
-from sums_of_two_squares_numerics import crosscheck, tables
+from sums_of_two_squares_numerics import crosscheck, plots, tables
 from sums_of_two_squares_numerics.runs import (
     RunError,
     apply_run,
@@ -44,6 +47,7 @@ from sums_of_two_squares_numerics.runs import (
     parse_spec,
     plan_run,
     replace_file,
+    set_name,
     verify_run,
 )
 
@@ -132,7 +136,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser.
 
     Returns:
-        The parser, with the subcommands count, verify, crosscheck and table.
+        The parser, with the subcommands count, verify, crosscheck, table and plot.
     """
     parser = argparse.ArgumentParser(
         prog=PROG,
@@ -193,6 +197,25 @@ def build_parser() -> argparse.ArgumentParser:
     )
     table.add_argument(
         "--apply", action="store_true", help="write the named files; without it, nothing is written"
+    )
+    figure = commands.add_parser(
+        "plot",
+        help="draw a figure for the paper from a finished run (saves with --apply)",
+        description="Verify the run and draw the figure from its counts; with --apply, "
+        "save it to each file named (.pdf or .png), replacing it.",
+    )
+    figure.add_argument("name", choices=["residuals"], help="the figure")
+    figure.add_argument("run", help="a finished run directory")
+    figure.add_argument("files", nargs="*", help="the files to save: .pdf or .png")
+    figure.add_argument(
+        "--set",
+        dest="sets",
+        type=parse_set,
+        action="append",
+        help='a set H, e.g. "0 1 4"; repeat for several (default: the paper\'s sets)',
+    )
+    figure.add_argument(
+        "--apply", action="store_true", help="save the files; without it, nothing is written"
     )
     return parser
 
@@ -351,6 +374,93 @@ def table_command(
     return 0
 
 
+def _verified_counts(command: str, run: str) -> tuple[tables.Counts, str] | int:
+    """Verify a run and read its counts.
+
+    Args:
+        command: The subcommand, for messages.
+        run: The run directory, as typed.
+
+    Returns:
+        The counts and the sha256 of counts.csv; or the exit status, 1 if
+        the run fails verification, 2 if it could not be read.
+    """
+    directory = as_path(run)
+    problems = verify_run(directory)
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    if problems:
+        print(f"{PROG} {command}: {run} fails verification; nothing made", file=sys.stderr)
+        return 1
+    counts_file = directory / "counts.csv"
+    try:
+        return tables.read_counts(counts_file), hashlib.sha256(counts_file.read_bytes()).hexdigest()
+    except (OSError, ValueError) as error:
+        print(f"{PROG} {command}: {error}", file=sys.stderr)
+        return 2
+
+
+def plot_command(
+    name: str,
+    run: str,
+    files: Sequence[str],
+    apply: bool,
+    sets: Sequence[tuple[int, ...]] | None = None,
+) -> int:
+    """Draw a figure from a finished run, say what it holds, and save it if asked.
+
+    Args:
+        name: The figure; only "residuals" so far.
+        run: The run directory, as typed.
+        files: The files to save, as typed.
+        apply: Whether to save.
+        sets: The sets H; the paper's if None.
+
+    Returns:
+        0 done, 1 the run fails verification, 2 could not run.
+    """
+    del name
+    if apply and not files:
+        print(f"{PROG} plot: --apply needs a file to save", file=sys.stderr)
+        return 2
+    bad = [f for f in files if Path(f).suffix.lower() not in (".pdf", ".png")]
+    if bad:
+        print(f"{PROG} plot: a figure is saved as .pdf or .png, not {bad[0]}", file=sys.stderr)
+        return 2
+    read = _verified_counts("plot", run)
+    if isinstance(read, int):
+        return read
+    counts, digest = read
+    try:
+        data = plots.residuals(counts, sets or tables.MAIN_TERM_SETS)
+    except ValueError as error:
+        print(f"{PROG} plot: {error}", file=sys.stderr)
+        return 2
+    for item in data:
+        values = item.normalised()
+        print(
+            f"{{{set_name(item.h_set)}}}: {len(values)} checkpoints from {item.xs[0]} "
+            f"to {item.xs[-1]}; residual at the last {values[-1]:.2f}, "
+            f"range {min(values):.2f} to {max(values):.2f}"
+        )
+    if not apply:
+        print("Dry run: nothing written. Run again with --apply and the files to save.")
+        return 0
+    provenance = (
+        f"made by {PROG} {version(DIST)}, source {code_source()}: {PROG} plot residuals {run}; "
+        f"from {run}/counts.csv, sha256 {digest}"
+    )
+    figure = plots.residual_figure(data)
+    try:
+        for target in files:
+            plots.save(figure, as_path(target), provenance)
+            print(f"Wrote {target}")
+    except OSError as error:
+        print(f"{PROG} plot: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the command.
 
@@ -370,6 +480,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return verify_command(args.out)
     if args.command == "crosscheck":
         return crosscheck_command(args.spec, args.threads)
+    if args.command == "plot":
+        return plot_command(args.name, args.run, args.files, args.apply, args.sets)
     if args.command == "table":
         return table_command(args.name, args.run, args.csv, args.tex, args.apply, args.x, args.sets)
     parser.print_help(sys.stdout)

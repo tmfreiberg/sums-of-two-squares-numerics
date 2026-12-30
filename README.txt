@@ -27,6 +27,7 @@ Commands
     uv run sots crosscheck SPEC [--threads N]
     uv run sots table NAME RUN [--set "0 1"]... [--x X]...
                           [--csv FILE] [--tex FILE] [--apply]
+    uv run sots plot residuals RUN [FILE...] [--set "0 1"]... [--apply]
 
 Exit status: 0 done, 1 a check failed, 2 could not run.
 
@@ -64,6 +65,14 @@ the defaults are the paper's. The tables:
     split-pairs  (R_h - 1) (log x)^2 for the 14 h <= 100 with every
                  prime factor 1 mod 4, against E_{0,h} - E_{0,1}
     reflection   B_{0,1,4}/B_{0,3,4} against 3/2 and its corrections
+    residuals    B_H/I_H and (B_H - I_H)/sqrt(I_H) at every checkpoint
+                 from 10^3 up, for the main-terms sets
+
+plot draws a figure from a finished run (checked against its manifest
+first), prints what it shows, and with --apply saves it to each FILE
+named, .pdf or .png. residuals: (B_H - I_H)/sqrt(I_H) against x, one
+panel per set. How a figure was made is in the file's metadata (the
+PDF's Subject, the PNG's Description), not on the image.
 
 The files in results/ were made by
 
@@ -73,7 +82,10 @@ The files in results/ were made by
         --csv results/refined-1e12.csv --tex results/refined-1e12.tex
 
 and the same for pairs, pairs-summary, split-pairs and reflection, each
-to results/NAME-1e12.csv and .tex.
+to results/NAME-1e12.csv and .tex; residuals to its CSV only; and
+
+    uv run sots plot residuals runs/1e12 --apply \
+        results/residuals-1e12.pdf results/residuals-1e12.png
 
 Each file's comment lines name the command, the commit and the checksum
 of the counts it read. A table takes up to two minutes (the pair tables

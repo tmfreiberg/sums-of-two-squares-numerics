@@ -11,6 +11,9 @@ refined: the paper's table of the refined conjecture against the data,
 with the expansion to first and second order in 1/log x, the integral,
 the observed ratio and B_H/I_H.
 
+residuals: B_H(x)/I_H(x) and (B_H(x) - I_H(x))/sqrt(I_H(x)) at every
+checkpoint from 10^3 up, the numbers the residual plots draw.
+
 pairs, pairs-summary, split-pairs, reflection: the second-order
 constants against ratios of counts. With R_h = B_{0,h}/B_{0,1} and
 sigma(h) = S({0,h})/S({0,1}), the model gives
@@ -708,6 +711,127 @@ REFINED_LATEX = (
     "$B_H/I_H$",
 )
 
+RESIDUALS_FROM = 1000
+
+
+def checkpoints(counts: Counts, h_set: Sequence[int], start: int = RESIDUALS_FROM) -> list[int]:
+    """Return the run's checkpoints for H from start up.
+
+    Args:
+        counts: As read_counts returns.
+        h_set: The set H.
+        start: The smallest x.
+
+    Returns:
+        The x, increasing.
+
+    Raises:
+        ValueError: If the run has no count of H from start up.
+    """
+    name = set_name(h_set)
+    xs = sorted(x for x, other in counts if other == name and x >= start)
+    if not xs:
+        raise ValueError(f"the run has no count of {{{name}}} at x >= {start}")
+    return xs
+
+
+@dataclass(frozen=True)
+class Residuals:
+    """B_H(x) against I_H(x) at every checkpoint, for one set.
+
+    Attributes:
+        h_set: The set H.
+        xs: The checkpoints.
+        counts: B_H(x).
+        integrals: I_H(x).
+    """
+
+    h_set: tuple[int, ...]
+    xs: tuple[int, ...]
+    counts: tuple[int, ...]
+    integrals: tuple[float, ...]
+
+    def normalised(self) -> tuple[float, ...]:
+        """Return (B_H(x) - I_H(x)) / sqrt(I_H(x)) at each x.
+
+        Returns:
+            The residuals in units of the Poisson scale.
+        """
+        return tuple(
+            (b - i) / math.sqrt(i) for b, i in zip(self.counts, self.integrals, strict=True)
+        )
+
+
+def residuals_of(counts: Counts, h_set: tuple[int, ...], start: int = RESIDUALS_FROM) -> Residuals:
+    """Return B_H and I_H at every checkpoint of the run from start up.
+
+    Raises ValueError, from ``checkpoints``, if the run has no count of H
+    there.
+
+    Args:
+        counts: As read_counts returns.
+        h_set: The set H.
+        start: The smallest x.
+
+    Returns:
+        The residuals of H.
+    """
+    xs = checkpoints(counts, h_set, start)
+    return Residuals(
+        h_set=h_set,
+        xs=tuple(xs),
+        counts=tuple(count_of(counts, h_set, x) for x in xs),
+        integrals=tuple(integral_h(h_set, [float(x) for x in xs])),
+    )
+
+
+def residuals(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = MAIN_TERM_SETS,
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return B_H/I_H and (B_H - I_H)/sqrt(I_H) at every checkpoint from 10^3 up.
+
+    Args:
+        counts: As read_counts returns.
+        sets: The sets H.
+        xs: Ignored: every checkpoint is used. Kept so all tables are
+            called alike.
+
+    Returns:
+        One row per H and checkpoint.
+
+    Raises ValueError, from ``residuals_of``, if the run has no count of a
+    set from 10^3 up.
+    """
+    del xs
+    rows = []
+    for h_set in sets:
+        data = residuals_of(counts, h_set)
+        for x, b, i, r in zip(data.xs, data.counts, data.integrals, data.normalised(), strict=True):
+            rows.append(
+                (
+                    "{" + set_name(h_set) + "}",
+                    power_of_ten(x),
+                    str(b),
+                    f"{i:.1f}",
+                    f"{b / i:.8f}",
+                    f"{r:.4f}",
+                )
+            )
+    return Table(
+        title="B_H(x) against I_H(x) at every checkpoint from 10^3 up",
+        header=("set", "x", "count", "integral", "count/integral", "residual"),
+        rows=tuple(rows),
+        notes=(
+            "count: B_H(x), n from 1 to x, 0 in B; integral: I_H(x), to about 1e-13 relative",
+            "residual: (B_H(x) - I_H(x)) / sqrt(I_H(x)), in units of the Poisson scale",
+        ),
+    )
+
+
+RESIDUALS_LATEX = ("$H$", "$x$", "$B_H(x)$", "$I_H(x)$", "$B_H/I_H$", "$(B_H - I_H)/\\sqrt{I_H}$")
+
 PAIRS_LATEX = (
     "$h$",
     "$x$",
@@ -760,6 +884,7 @@ TABLES = {
     "pairs-summary": (pairs_summary, PAIRS_SUMMARY_LATEX),
     "split-pairs": (split_pairs, SPLIT_LATEX),
     "reflection": (reflection, REFLECTION_LATEX),
+    "residuals": (residuals, RESIDUALS_LATEX),
 }
 DEFAULT_SETS = {
     "main-terms": MAIN_TERM_SETS,
@@ -768,4 +893,5 @@ DEFAULT_SETS = {
     "pairs-summary": PAIR_SETS,
     "split-pairs": SPLIT_SETS,
     "reflection": REFLECTION_SETS,
+    "residuals": MAIN_TERM_SETS,
 }

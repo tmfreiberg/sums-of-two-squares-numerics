@@ -22,6 +22,7 @@ Layout
       integrals.py    g, rho, I_{0}(x), I_H(x), the predicted ratio
       classes.py      predictions for valuation classes, as the histograms
       tables.py       the paper's tables from a run's counts, CSV and LaTeX
+      plots.py        the paper's figures (matplotlib), PDF and PNG
     scripts/gate.py   the checks
     tests/unit/, integration/, e2e/
                       the tiers, marked by folder
@@ -118,6 +119,14 @@ differences of D and E, by the expansion of the quotient of 1 + D/L +
 E/L^2 for two sets, and against the same ratio of the integrals
 (_pair_point holds the formulas). Noise is the Poisson scale with the
 counts taken as independent; it is a scale, not a fitted error.
+residuals: B_H and I_H at every checkpoint from 10^3 up (Residuals,
+residuals_of), shared with plots.
+
+plots: matplotlib's Figure object, never pyplot, so no global state and
+no display. residual_figure draws one panel per set, axes shared; save
+writes PDF (no dates, so a figure saves the same twice) or PNG, with how
+it was made in the metadata. The cli's plot command verifies the run,
+prints a line per set, and with --apply saves each file named.
 
 reference: membership in B two ways, from the factorization and by the
 paper's sieve criterion (S_2 and S_p for p <= sqrt(n) only, which the
