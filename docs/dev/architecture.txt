@@ -112,7 +112,12 @@ main-terms: B_H(x) over S(H) int_2^x rho^k (integrals.integral_rho_power:
 I_H's grid with S(H; u) = 1) and over I_H(x). refined: the paper's
 table of the refined conjecture against the data, its expansion columns
 from series.correction_terms; the predicted ratio divides by I_{0}(x)^k,
-the observed one by B(x)^k, as the paper's caption says.
+the observed one by B(x)^k, as the paper's caption says. pairs,
+pairs-summary, split-pairs, reflection: ratios of counts against the
+differences of D and E, by the expansion of the quotient of 1 + D/L +
+E/L^2 for two sets, and against the same ratio of the integrals
+(_pair_point holds the formulas). Noise is the Poisson scale with the
+counts taken as independent; it is a scale, not a fitted error.
 
 reference: membership in B two ways, from the factorization and by the
 paper's sieve criterion (S_2 and S_p for p <= sqrt(n) only, which the

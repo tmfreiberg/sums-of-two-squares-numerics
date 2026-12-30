@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 
 import pytest
 
@@ -124,3 +125,85 @@ def test_refined_from_counts_equal_to_the_integrals() -> None:
         assert abs(second - integral) < abs(first - integral)
     with pytest.raises(ValueError, match=r"\{0\} at x = 1000000"):
         refined({}, [(0, 1)], [10**6])
+
+
+def test_a_pair_point_follows_the_expansion() -> None:
+    """With invented S, D, E, I and B, each column is the formula the module states."""
+    from sums_of_two_squares_numerics.tables import _pair_point, _SetData
+
+    one = _SetData(series=2.0, d=0.5, e=1.0, integrals=(100.0,), counts=(400,))
+    pair = _SetData(series=3.0, d=0.2, e=1.5, integrals=(160.0,), counts=(625,))
+    x = 10**6
+    log_x = math.log(x)
+    first = _pair_point(one, pair, 0, x, 1)
+    dd, de = -0.3, 0.5
+    assert first.observed == pytest.approx((625 / 400 / 1.5 - 1) * log_x)
+    assert first.first == pytest.approx(dd)
+    assert first.second == pytest.approx(dd + (de - 0.5 * dd) / log_x)
+    assert first.integral == pytest.approx((160 / 100 / 1.5 - 1) * log_x)
+    assert first.noise == pytest.approx(log_x * math.sqrt(1 / 625 + 1 / 400))
+    second = _pair_point(one, pair, 0, x, 2)
+    assert second.second == pytest.approx(dd * log_x + de - 0.5 * dd)
+    assert second.observed == pytest.approx(first.observed * log_x)
+
+
+def _counts_from_integrals(
+    sets: Sequence[tuple[int, ...]], xs: Sequence[int]
+) -> dict[tuple[int, str], int]:
+    """Invent counts: B_H(x) = round(I_H(x))."""
+    counts = {}
+    for h_set in sets:
+        for x, value in zip(xs, integral_h(h_set, [float(x) for x in xs]), strict=True):
+            counts[(x, " ".join(map(str, h_set)))] = round(value)
+    return counts
+
+
+def test_pair_tables_from_counts_equal_to_the_integrals() -> None:
+    """With B = round(I), observed is the integral column within rounding, in all three tables."""
+    from sums_of_two_squares_numerics.tables import pairs, pairs_summary, split_pairs
+
+    xs = [10**8, 10**9]
+    sets = [(0, 1), (0, 5), (0, 6)]
+    counts = _counts_from_integrals(sets, xs)
+    table = pairs(counts, sets, xs)
+    assert [row[:2] for row in table.rows[:2]] == [("1", "1e8"), ("1", "1e9")]
+    for row in table.rows:
+        observed, integral = float(row[5]), float(row[8])
+        assert abs(observed - integral) < 1e-4
+    six = [row for row in table.rows if row[0] == "6"][-1]
+    assert abs(float(six[7]) - float(six[8])) < abs(float(six[6]) - float(six[8]))
+    summary = pairs_summary(counts, sets, xs)
+    assert [row[0] for row in summary.rows] == ["1e8", "1e9"]
+    assert all(row[9] == "6" for row in summary.rows)
+    assert float(summary.rows[-1][7]) < 1e-4
+    split = split_pairs(counts, [(0, 5)], xs)
+    for row in split.rows:
+        assert float(row[2]) == 0
+        assert float(row[3]) == 0
+        assert abs(float(row[4]) - float(row[6])) < 2e-3
+    assert "largest |observed|" in split.notes[-1]
+
+
+@pytest.mark.parametrize("bad", [[(0, 1, 2)], [(1, 2)], [(0, 0)]])
+def test_pair_tables_take_only_pairs_from_zero(bad: list[tuple[int, ...]]) -> None:
+    """A triple, a pair not from 0, and {0, 0} are refused."""
+    from sums_of_two_squares_numerics.tables import pairs
+
+    with pytest.raises(ValueError, match="pairs"):
+        pairs({}, bad, [10**6])
+
+
+@pytest.mark.slow
+def test_reflection_from_counts_equal_to_the_integrals() -> None:
+    """With B = round(I), the observed ratio is I_1/I_2 and S's ratio 3/2; 3 sets are refused."""
+    from sums_of_two_squares_numerics.tables import reflection
+
+    xs = [10**8, 10**9]
+    sets = [(0, 1, 4), (0, 3, 4)]
+    table = reflection(_counts_from_integrals(sets, xs), sets, xs)
+    for row in table.rows:
+        assert row[2] == "1.500000"
+        assert abs(float(row[1]) - float(row[5])) < 2e-5
+    assert table.notes[0].startswith("S ratio 1.500000000000")
+    with pytest.raises(ValueError, match="two sets"):
+        reflection({}, [*sets, (0, 1, 2)], xs)

@@ -56,6 +56,14 @@ the defaults are the paper's. The tables:
     refined      the predicted ratio to first and second order in
                  1/log x (exact D_H, E_H), by the integral, the observed
                  ratio, and B_H/I_H; for {0,1} and {0,1,2}
+    pairs        (R_h/sigma(h) - 1) log x for {0,h}, h <= 100, where R_h
+                 = B_{0,h}/B_{0,1} and sigma(h) = S({0,h})/S({0,1}),
+                 against D_{0,h} - D_{0,1}, the second order and the
+                 integrals
+    pairs-summary  the RMS over h of those columns and of their misses
+    split-pairs  (R_h - 1) (log x)^2 for the 14 h <= 100 with every
+                 prime factor 1 mod 4, against E_{0,h} - E_{0,1}
+    reflection   B_{0,1,4}/B_{0,3,4} against 3/2 and its corrections
 
 The files in results/ were made by
 
@@ -64,8 +72,12 @@ The files in results/ were made by
     uv run sots table refined runs/1e12 --apply \
         --csv results/refined-1e12.csv --tex results/refined-1e12.tex
 
+and the same for pairs, pairs-summary, split-pairs and reflection, each
+to results/NAME-1e12.csv and .tex.
+
 Each file's comment lines name the command, the commit and the checksum
-of the counts it read. A table takes up to a minute.
+of the counts it read. A table takes up to two minutes (the pair tables
+compute D and E exactly for 100 pairs).
 
 A spec file:
 

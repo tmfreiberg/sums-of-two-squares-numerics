@@ -10,6 +10,19 @@ refined one I_H(x), for the sets and x of the paper's numerical section.
 refined: the paper's table of the refined conjecture against the data,
 with the expansion to first and second order in 1/log x, the integral,
 the observed ratio and B_H/I_H.
+
+pairs, pairs-summary, split-pairs, reflection: the second-order
+constants against ratios of counts. With R_h = B_{0,h}/B_{0,1} and
+sigma(h) = S({0,h})/S({0,1}), the model gives
+
+    (R_h/sigma(h) - 1) L = dD + (dE - D_{0,1} dD)/L + O(1/L^2),
+
+dD = D_{0,h} - D_{0,1}, dE = E_{0,h} - E_{0,1}, L = log x: from the
+quotient of 1 + D/L + E/L^2 for the two sets. Where dD = 0 the second
+term is the first, so (R_h/sigma(h) - 1) L^2 is compared with dE. Each
+is also compared with the same quantity from the integrals, which keep
+every order. Noise is the Poisson scale with the two counts taken as
+independent.
 """
 
 from __future__ import annotations
@@ -306,6 +319,385 @@ def refined(
     )
 
 
+@dataclass(frozen=True)
+class _SetData:
+    """What the model gives for one set, and its counts.
+
+    Attributes:
+        series: S(H).
+        d: D_H.
+        e: E_H.
+        integrals: I_H(x), one per x.
+        counts: B_H(x), one per x.
+    """
+
+    series: float
+    d: float
+    e: float
+    integrals: tuple[float, ...]
+    counts: tuple[int, ...]
+
+
+def _set_data(counts: Counts, h_set: tuple[int, ...], xs: Sequence[int]) -> _SetData:
+    """Compute S(H), D_H, E_H and I_H(x), and look up B_H(x).
+
+    Raises ValueError, from ``count_of``, if the run lacks a count.
+
+    Args:
+        counts: As read_counts returns.
+        h_set: The set H.
+        xs: The x.
+
+    Returns:
+        The set's data.
+    """
+    d, e = (float(value) for value in correction_terms(h_set))
+    return _SetData(
+        series=float(singular_series(list(h_set))),
+        d=d,
+        e=e,
+        integrals=tuple(integral_h(h_set, [float(x) for x in xs])),
+        counts=tuple(count_of(counts, h_set, x) for x in xs),
+    )
+
+
+def _pair_sets(sets: Sequence[tuple[int, ...]]) -> list[int]:
+    """Return the h of sets that must all be {0, h} with h >= 1.
+
+    Args:
+        sets: The sets.
+
+    Returns:
+        The h, in the order given.
+
+    Raises:
+        ValueError: If a set is not {0, h} with h >= 1.
+    """
+    hs = []
+    for h_set in sets:
+        if len(h_set) != 2 or h_set[0] != 0 or h_set[1] < 1:
+            raise ValueError(f"this table takes pairs {{0, h}} with h >= 1, got {h_set}")
+        hs.append(h_set[1])
+    return hs
+
+
+@dataclass(frozen=True)
+class _PairPoint:
+    """One pair at one x, scaled by L^power.
+
+    Attributes:
+        observed: (R_h/sigma(h) - 1) L^power.
+        first: The first-order prediction, dD L^(power-1).
+        second: The prediction to second order.
+        integral: The same quantity from the integrals.
+        noise: The Poisson scale of the observed value.
+    """
+
+    observed: float
+    first: float
+    second: float
+    integral: float
+    noise: float
+
+
+def _pair_point(one: _SetData, pair: _SetData, i: int, x: int, power: int) -> _PairPoint:
+    """Compare {0, h} with {0, 1} at the i-th x, scaled by L^power.
+
+    Args:
+        one: The data of {0, 1}.
+        pair: The data of {0, h}.
+        i: The index of x.
+        x: The x.
+        power: 1 for the first-order comparison, 2 for the second.
+
+    Returns:
+        The point.
+    """
+    log_x = math.log(x)
+    scale = log_x**power
+    sigma = pair.series / one.series
+    dd = pair.d - one.d
+    second_term = (pair.e - one.e - one.d * dd) / log_x
+    return _PairPoint(
+        observed=(pair.counts[i] / one.counts[i] / sigma - 1) * scale,
+        first=dd * scale / log_x,
+        second=(dd + second_term) * scale / log_x,
+        integral=(pair.integrals[i] / one.integrals[i] / sigma - 1) * scale,
+        noise=scale * math.sqrt(1 / pair.counts[i] + 1 / one.counts[i]),
+    )
+
+
+PAIR_SETS: tuple[tuple[int, ...], ...] = tuple((0, h) for h in range(1, 101))
+SPLIT_SETS: tuple[tuple[int, ...], ...] = tuple(
+    (0, h) for h in (5, 13, 17, 25, 29, 37, 41, 53, 61, 65, 73, 85, 89, 97)
+)
+REFLECTION_SETS: tuple[tuple[int, ...], ...] = ((0, 1, 4), (0, 3, 4))
+PAIR_NOTES = (
+    "R_h = B_{0,h}/B_{0,1}; sigma(h) = S({0,h})/S({0,1}); L = log x; D, E exact",
+    "dD = D_{0,h} - D_{0,1}; dE = E_{0,h} - E_{0,1}",
+    "integral: the same quantity with I_H(x) for B_H(x), to all orders; nothing fitted",
+    "noise: L^power sqrt(1/B_{0,h} + 1/B_{0,1}), the Poisson scale, counts taken as independent",
+)
+
+
+def _pair_table(
+    counts: Counts, sets: Sequence[tuple[int, ...]], xs: Sequence[int]
+) -> tuple[list[int], _SetData, dict[int, _SetData]]:
+    """Compute the data the pair tables share.
+
+    Raises ValueError, from ``_pair_sets`` or ``count_of``, if a set is not
+    a pair {0, h} or the run lacks a count.
+
+    Args:
+        counts: As read_counts returns.
+        sets: The pairs {0, h}.
+        xs: The x.
+
+    Returns:
+        The h, the data of {0, 1}, and the data of each pair by h.
+    """
+    hs = _pair_sets(sets)
+    one = _set_data(counts, (0, 1), xs)
+    data = {h: one if h == 1 else _set_data(counts, (0, h), xs) for h in hs}
+    return hs, one, data
+
+
+def pairs(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = PAIR_SETS,
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return (R_h/sigma(h) - 1) log x against dD, the second order and the integral.
+
+    Args:
+        counts: As read_counts returns; must hold {0, 1} and each pair.
+        sets: The pairs {0, h}, h >= 1.
+        xs: The x, checkpoints of the run.
+
+    Returns:
+        One row per h and x.
+
+    Raises ValueError, from ``_pair_table``, if a set is not a pair {0, h}
+    or the run lacks a count.
+    """
+    hs, one, data = _pair_table(counts, sets, xs)
+    rows = []
+    for h in hs:
+        pair = data[h]
+        for i, x in enumerate(xs):
+            point = _pair_point(one, pair, i, x, 1)
+            rows.append(
+                (
+                    str(h),
+                    power_of_ten(x),
+                    f"{pair.series / one.series:.12f}",
+                    f"{pair.d - one.d:.8f}",
+                    f"{pair.e - one.e:.8f}",
+                    f"{point.observed:.5f}",
+                    f"{point.first:.5f}",
+                    f"{point.second:.5f}",
+                    f"{point.integral:.5f}",
+                    f"{point.noise:.5f}",
+                )
+            )
+    return Table(
+        title="(R_h/sigma(h) - 1) log x, observed and predicted, for the pairs {0, h}",
+        header=("h", "x", "sigma", "dD", "dE", "observed", "first", "second", "integral", "noise"),
+        rows=tuple(rows),
+        notes=(
+            *PAIR_NOTES,
+            "first: dD; second: dD + (dE - D_{0,1} dD)/L; power 1",
+        ),
+    )
+
+
+def _rms(values: Sequence[float]) -> float:
+    """Return the root mean square.
+
+    Args:
+        values: The values, at least one.
+
+    Returns:
+        sqrt(mean of the squares).
+    """
+    return math.sqrt(sum(v * v for v in values) / len(values))
+
+
+def pairs_summary(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = PAIR_SETS,
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return, at each x, the RMS over h of the pairs table's columns and of the misses.
+
+    The RMS runs over every pair given, {0, 1} included (it contributes
+    0), as the paper repo's count-ratios script takes it.
+
+    Args:
+        counts: As read_counts returns; must hold {0, 1} and each pair.
+        sets: The pairs {0, h}, h >= 1.
+        xs: The x, checkpoints of the run.
+
+    Returns:
+        One row per x.
+
+    Raises ValueError, from ``_pair_table``, if a set is not a pair {0, h}
+    or the run lacks a count.
+    """
+    hs, one, data = _pair_table(counts, sets, xs)
+    rows = []
+    for i, x in enumerate(xs):
+        points = {h: _pair_point(one, data[h], i, x, 1) for h in hs}
+        largest = max(hs, key=lambda h: abs(points[h].observed))
+        values = list(points.values())
+        rows.append(
+            (
+                power_of_ten(x),
+                f"{_rms([p.observed for p in values]):.4f}",
+                f"{_rms([p.first for p in values]):.4f}",
+                f"{_rms([p.second for p in values]):.4f}",
+                f"{_rms([p.integral for p in values]):.4f}",
+                f"{_rms([p.observed - p.first for p in values]):.4f}",
+                f"{_rms([p.observed - p.second for p in values]):.4f}",
+                f"{_rms([p.observed - p.integral for p in values]):.4f}",
+                f"{_rms([p.noise for p in values]):.4f}",
+                str(largest),
+                f"{points[largest].observed:.4f}",
+            )
+        )
+    return Table(
+        title="RMS over the pairs {0, h} of (R_h/sigma(h) - 1) log x and of its misses",
+        header=(
+            "x",
+            "observed",
+            "first",
+            "second",
+            "integral",
+            "observed-first",
+            "observed-second",
+            "observed-integral",
+            "noise",
+            "largest h",
+            "its value",
+        ),
+        rows=tuple(rows),
+        notes=(
+            *PAIR_NOTES,
+            f"RMS over the {len(hs)} pairs given, {{0, 1}} included (it contributes 0)",
+        ),
+    )
+
+
+def split_pairs(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = SPLIT_SETS,
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return (R_h/sigma(h) - 1) (log x)^2 against dE and the integral.
+
+    For the default h, every prime factor is 1 mod 4: there sigma(h) = 1
+    and dD = 0, so the second-order prediction is dE.
+
+    Args:
+        counts: As read_counts returns; must hold {0, 1} and each pair.
+        sets: The pairs {0, h}, h >= 1.
+        xs: The x, checkpoints of the run.
+
+    Returns:
+        One row per h and x.
+
+    Raises ValueError, from ``_pair_table``, if a set is not a pair {0, h}
+    or the run lacks a count.
+    """
+    hs, one, data = _pair_table(counts, sets, xs)
+    rows = []
+    for h in hs:
+        pair = data[h]
+        for i, x in enumerate(xs):
+            point = _pair_point(one, pair, i, x, 2)
+            rows.append(
+                (
+                    str(h),
+                    power_of_ten(x),
+                    f"{pair.series / one.series - 1:.1e}",
+                    f"{pair.d - one.d:.1e}",
+                    f"{point.observed:.4f}",
+                    f"{point.second:.4f}",
+                    f"{point.integral:.4f}",
+                    f"{point.noise:.4f}",
+                )
+            )
+    largest = [
+        max(abs(_pair_point(one, data[h], i, x, 2).observed) for h in hs) for i, x in enumerate(xs)
+    ]
+    return Table(
+        title="(R_h/sigma(h) - 1) (log x)^2, observed and predicted, for split h",
+        header=("h", "x", "sigma-1", "dD", "observed", "second", "integral", "noise"),
+        rows=tuple(rows),
+        notes=(
+            *PAIR_NOTES,
+            "second: dD L + dE - D_{0,1} dD, which is dE where dD = 0; power 2",
+            "largest |observed| at each x: " + ", ".join(f"{v:.4f}" for v in largest),
+        ),
+    )
+
+
+def reflection(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = REFLECTION_SETS,
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return B_{H_1}(x)/B_{H_2}(x) against S(H_1)/S(H_2) and its corrections.
+
+    With s = S(H_1)/S(H_2) (3/2 for {0,1,4} and {0,3,4}), dD and dE the
+    differences of D and E: first order s (1 + dD/L), second order s (1 +
+    dD/L + (dE - D_{H_2} dD)/L^2), and I_{H_1}(x)/I_{H_2}(x).
+
+    Args:
+        counts: As read_counts returns.
+        sets: The two sets H_1 and H_2.
+        xs: The x, checkpoints of the run.
+
+    Returns:
+        One row per x.
+
+    Raises:
+        ValueError: If there are not exactly two sets. Also, from
+            ``count_of``, if the run lacks a count.
+    """
+    if len(sets) != 2:
+        raise ValueError(f"this table takes two sets, got {len(sets)}")
+    first, second = (_set_data(counts, h_set, xs) for h_set in sets)
+    s = first.series / second.series
+    dd = first.d - second.d
+    de = first.e - second.e
+    rows = []
+    for i, x in enumerate(xs):
+        log_x = math.log(x)
+        rows.append(
+            (
+                power_of_ten(x),
+                f"{first.counts[i] / second.counts[i]:.6f}",
+                f"{s:.6f}",
+                f"{s * (1 + dd / log_x):.6f}",
+                f"{s * (1 + dd / log_x + (de - second.d * dd) / log_x**2):.6f}",
+                f"{first.integrals[i] / second.integrals[i]:.6f}",
+                f"{s * math.sqrt(1 / first.counts[i] + 1 / second.counts[i]):.6f}",
+            )
+        )
+    names = " and ".join("{" + set_name(h_set) + "}" for h_set in sets)
+    return Table(
+        title=f"The ratio of the counts of {names}, observed and predicted",
+        header=("x", "observed", "S ratio", "first", "second", "integral", "noise"),
+        rows=tuple(rows),
+        notes=(
+            f"S ratio {s:.12f}; dD = {dd:.10f}; dE = {de:.10f}; L = log x; D, E exact",
+            "first: s (1 + dD/L); second: s (1 + dD/L + (dE - D_2 dD)/L^2); integral: I_1/I_2",
+            "noise: s sqrt(1/B_1 + 1/B_2), the Poisson scale, counts taken as independent",
+        ),
+    )
+
+
 REFINED_LATEX = (
     "$H$",
     "$x$",
@@ -316,5 +708,64 @@ REFINED_LATEX = (
     "$B_H/I_H$",
 )
 
-TABLES = {"main-terms": (main_terms, MAIN_TERMS_LATEX), "refined": (refined, REFINED_LATEX)}
-DEFAULT_SETS = {"main-terms": MAIN_TERM_SETS, "refined": REFINED_SETS}
+PAIRS_LATEX = (
+    "$h$",
+    "$x$",
+    "$\\sigma(h)$",
+    "$\\Delta D$",
+    "$\\Delta E$",
+    "observed",
+    "first",
+    "second",
+    "integral",
+    "noise",
+)
+PAIRS_SUMMARY_LATEX = (
+    "$x$",
+    "observed",
+    "first",
+    "second",
+    "integral",
+    "obs.$-$first",
+    "obs.$-$second",
+    "obs.$-$integral",
+    "noise",
+    "largest $h$",
+    "its value",
+)
+SPLIT_LATEX = (
+    "$h$",
+    "$x$",
+    "$\\sigma(h)-1$",
+    "$\\Delta D$",
+    "observed",
+    "$\\Delta E$",
+    "integral",
+    "noise",
+)
+REFLECTION_LATEX = (
+    "$x$",
+    "observed",
+    "$\\mathfrak{S}$ ratio",
+    "first",
+    "second",
+    "integral",
+    "noise",
+)
+
+TABLES = {
+    "main-terms": (main_terms, MAIN_TERMS_LATEX),
+    "refined": (refined, REFINED_LATEX),
+    "pairs": (pairs, PAIRS_LATEX),
+    "pairs-summary": (pairs_summary, PAIRS_SUMMARY_LATEX),
+    "split-pairs": (split_pairs, SPLIT_LATEX),
+    "reflection": (reflection, REFLECTION_LATEX),
+}
+DEFAULT_SETS = {
+    "main-terms": MAIN_TERM_SETS,
+    "refined": REFINED_SETS,
+    "pairs": PAIR_SETS,
+    "pairs-summary": PAIR_SETS,
+    "split-pairs": SPLIT_SETS,
+    "reflection": REFLECTION_SETS,
+}
