@@ -33,7 +33,10 @@ def test_the_interpolant_matches_exact_prime_sums(residue: int) -> None:
     assert pi(np.array([S_TOP + 1]))[0] == 0.0
 
 
-@pytest.mark.parametrize("hs", [(0, 1), (0, 5), (0, 9), (0, 1, 2), (0, 3, 4)])
+@pytest.mark.parametrize(
+    "hs",
+    [(0, 1), (0, 5), (0, 9), (0, 3, 4), pytest.param((0, 1, 2), marks=pytest.mark.slow)],
+)
 def test_the_grid_matches_the_series_point_by_point(hs: tuple[int, ...]) -> None:
     """Every third grid point agrees with the high-precision series to 10^-13 relative."""
     grid = series_grid(hs, POINTS)
@@ -95,6 +98,7 @@ def test_the_papers_check_value_of_b_h_over_i_h() -> None:
     assert f"{209327441 / i99:.5f}" == "1.00048"
 
 
+@pytest.mark.slow
 def test_e_from_the_formula_is_what_the_integral_shows() -> None:
     """E_{0,1} from the derivatives against a fit of the integral at log x = 40 .. 700.
 

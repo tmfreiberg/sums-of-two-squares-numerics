@@ -220,9 +220,9 @@ def test_the_paper_value_of_s_0_1_2() -> None:
     [
         ((0, 1), None, 2000, 7),
         ((0, 1, 2), None, 2000, 7),
-        ((0, 9), (0.25, -0.1), 2000, 7),
+        pytest.param((0, 9), (0.25, -0.1), 2000, 7, marks=pytest.mark.slow),
         ((0, 1, 2), (1 / 3, 1 / 3, 1 / 3), 1000, 7),
-        ((0, 3, 4), (-1 / 3, 0.2, 0.1), 1000, 7),
+        pytest.param((0, 3, 4), (-1 / 3, 0.2, 0.1), 1000, 7, marks=pytest.mark.slow),
     ],
 )
 def test_two_settings_agree_to_thirteen_digits(
@@ -248,6 +248,7 @@ def test_the_closed_form_of_l_prime_over_l_at_one() -> None:
         assert abs(log_derivative_l1() + 4 / mpmath.pi * series) < mpf(10) ** -25
 
 
+@pytest.mark.slow
 def test_beta_does_not_depend_on_the_cutoff() -> None:
     """Beta at P = 100 and P = 1000 agree; its prime sum is also checked directly to 10^5."""
     with mpmath.workdps(40):
@@ -281,6 +282,7 @@ def test_bad_arguments_are_refused(call: Callable[[], object], message: str) -> 
         call()
 
 
+@pytest.mark.slow
 def test_the_exact_derivatives_match_central_differences() -> None:
     """Gradient and Hessian of log S({0,1}; u) at 0 against differences with step 10^-4."""
     grad, hess = log_series_derivatives([0, 1])

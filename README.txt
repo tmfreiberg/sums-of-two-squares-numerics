@@ -86,6 +86,12 @@ runs every check: ruff format and lint, mypy, pydoclint, deptry, pytest
 (unit, integration and end-to-end tests, with a 90 per cent coverage
 floor), and hygiene (line endings, conflict markers, each Markdown file
 matched by its plain-text copy). Nothing is merged until it passes.
+Tests marked slow (second quadratures, larger cut-offs, a fit at large x)
+are left out of it; run them with
+
+    uv run --locked pytest -m slow
+
+before a release and after changing the numerical modules.
 
 
 Licence

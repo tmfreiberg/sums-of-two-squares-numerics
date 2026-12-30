@@ -90,6 +90,7 @@ markers = [
     "integration: several parts together; tmp_path, git and subprocesses allowed",
     "e2e: the command as a user runs it, in a child process",
     "network: needs the network or another machine; never part of the gate",
+    "slow: a numerical check taking seconds; run by hand (pytest -m slow), not by the gate",
 ]
 xfail_strict = true
 filterwarnings = ["error"]

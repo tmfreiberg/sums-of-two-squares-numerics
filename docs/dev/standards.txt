@@ -151,6 +151,13 @@ AGENTS.md points here.
        network      marked by hand; needs the network or another
                     machine; never part of the gate
 
+     and, across the tiers, by hand:
+
+       slow         a numerical check taking seconds (a second quadrature,
+                    a larger cut-off, a fit at large x); kept out of the
+                    gate, run with uv run --locked pytest -m slow before a
+                    release and after changing the numerical modules
+
 7.3  A test's name is a sentence stating the behaviour; its one-line
      docstring says what is claimed. A failing test says what broke without
      being opened. [gate: ruff D]

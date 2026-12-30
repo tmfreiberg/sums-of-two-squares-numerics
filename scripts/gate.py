@@ -70,7 +70,10 @@ STEPS = (
     Step("types", (*LOCKED, "mypy")),
     Step("docstrings", (*LOCKED, "pydoclint", "src", "scripts")),
     Step("dependencies", (*LOCKED, "deptry", ".")),
-    Step("tests", (*LOCKED, "pytest", "-m", "not network", "--cov", "--cov-fail-under=90")),
+    Step(
+        "tests",
+        (*LOCKED, "pytest", "-m", "not network and not slow", "--cov", "--cov-fail-under=90"),
+    ),
 )
 
 

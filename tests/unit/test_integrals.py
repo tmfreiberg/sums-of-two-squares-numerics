@@ -64,6 +64,7 @@ def test_g_weight_tends_to_its_limit_and_matches_g() -> None:
         assert abs(g_density(mpf("0.04")) - g_weight(mpf("0.2")) / mpf("0.4")) < mpf(10) ** -25
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("x", [10**4, 10**9, 10**12, 10**13])
 def test_more_nodes_change_nothing(x: int) -> None:
     """48 against 72 Gauss--Legendre nodes: equal to 10^-18 relative."""
@@ -71,6 +72,7 @@ def test_more_nodes_change_nothing(x: int) -> None:
         assert abs(integral_b(x) / integral_b(x, nodes(72)) - 1) < mpf(10) ** -18
 
 
+@pytest.mark.slow
 def test_tanh_sinh_in_u_agrees() -> None:
     """The tanh-sinh rule of mpmath, in u and with the singularity, agrees to 10^-10 relative.
 
