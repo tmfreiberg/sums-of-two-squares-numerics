@@ -1,0 +1,20 @@
+% The refined conjecture against the data: B_H / (x S(H) d(x)^k), predicted, seen, rho_{1/2}
+% first order: 1 + D_H/log x; second order: 1 + D_H/log x + E_H/(log x)^2; D, E exact
+% integral: I_H(x)/(x S(H) (I_0(x)/x)^k); observed: B_H(x)/(x S(H) (B(x)/x)^k)
+% count/integral: B_H(x)/I_H(x); integrals to about 1e-13 relative; nothing fitted
+% counts: n from 1 to x, 0 in B, from the run's counts.csv
+% I_H and I_0 = int_2^x rho with rho_{1/2}
+% made by sots 0.1.0, source a6e2c5721a81c05cfa3de684b86deaf1cc9e66ed: sots table refined-half runs/1e12
+% from runs/1e12/counts.csv, sha256 9876c363a1dafce6be10410df436cb2ce3359a2861429b5a67370f205bb580ea
+\begin{tabular}{lrrrrrr}
+\toprule
+$H$ & $x$ & $1 + D_H/L$ & $1 + D_H/L + E_H/L^2$ & integral & observed & $B_H/I_H$ \\
+\midrule
+$\{0, 1\}$ & $10^{9}$ & 1.007570 & 1.008707 & 1.009091 & 1.009211 & 1.000150 \\
+$\{0, 1\}$ & $9 \cdot 10^{9}$ & 1.006844 & 1.007773 & 1.008045 & 1.008114 & 1.000079 \\
+$\{0, 1\}$ & $10^{12}$ & 1.005678 & 1.006317 & 1.006461 & 1.006467 & 1.000007 \\
+$\{0, 1, 2\}$ & $10^{9}$ & 1.076507 & 1.089288 & 1.093836 & 1.094150 & 1.000334 \\
+$\{0, 1, 2\}$ & $9 \cdot 10^{9}$ & 1.069173 & 1.079621 & 1.082821 & 1.082844 & 1.000037 \\
+$\{0, 1, 2\}$ & $10^{12}$ & 1.057380 & 1.064570 & 1.066259 & 1.066267 & 1.000009 \\
+\bottomrule
+\end{tabular}
