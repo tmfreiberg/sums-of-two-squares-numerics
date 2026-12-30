@@ -14,6 +14,11 @@ the observed ratio and B_H/I_H.
 residuals: B_H(x)/I_H(x) and (B_H(x) - I_H(x))/sqrt(I_H(x)) at every
 checkpoint from 10^3 up, the numbers the residual plots draw.
 
+endpoint, endpoint-share: the same with rho_{1/2} (the u integral over
+[0, 1/2]^k, the paper's remark on the endpoint 1/3) beside rho_{1/3}; and
+at the paper's x, (I_H[rho_{1/2}] - I_H[rho_{1/3}]) / (B_H - I_H[rho_{1/3}]),
+the share of the excess over the integral that the endpoint accounts for.
+
 pairs, pairs-summary, split-pairs, reflection: the second-order
 constants against ratios of counts. With R_h = B_{0,h}/B_{0,1} and
 sigma(h) = S({0,h})/S({0,1}), the model gives
@@ -34,11 +39,19 @@ import csv
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 
 from mpmath import mp
 
-from sums_of_two_squares_numerics.integrals import integral_b, integral_h, integral_rho_power
+from sums_of_two_squares_numerics.integrals import (
+    DEFAULT_NODES,
+    HALF,
+    THIRD,
+    integral_b,
+    integral_h,
+    integral_rho_power,
+)
 from sums_of_two_squares_numerics.runs import set_name
 from sums_of_two_squares_numerics.series import correction_terms, singular_series
 
@@ -712,6 +725,7 @@ REFINED_LATEX = (
 )
 
 RESIDUALS_FROM = 1000
+HALF_NODES = 32
 
 
 def checkpoints(counts: Counts, h_set: Sequence[int], start: int = RESIDUALS_FROM) -> list[int]:
@@ -744,12 +758,15 @@ class Residuals:
         xs: The checkpoints.
         counts: B_H(x).
         integrals: I_H(x).
+        endpoint: The top of the u integral: 1/3 (rho, the paper's) or
+            1/2 (rho_{1/2}).
     """
 
     h_set: tuple[int, ...]
     xs: tuple[int, ...]
     counts: tuple[int, ...]
     integrals: tuple[float, ...]
+    endpoint: Fraction = THIRD
 
     def normalised(self) -> tuple[float, ...]:
         """Return (B_H(x) - I_H(x)) / sqrt(I_H(x)) at each x.
@@ -770,8 +787,17 @@ class Residuals:
         return tuple(b / i - 1 for b, i in zip(self.counts, self.integrals, strict=True))
 
 
-def residuals_of(counts: Counts, h_set: tuple[int, ...], start: int = RESIDUALS_FROM) -> Residuals:
+def residuals_of(
+    counts: Counts,
+    h_set: tuple[int, ...],
+    start: int = RESIDUALS_FROM,
+    endpoint: Fraction = THIRD,
+) -> Residuals:
     """Return B_H and I_H at every checkpoint of the run from start up.
+
+    For the endpoint 1/2 the rule has HALF_NODES nodes per piece (two
+    pieces a side): 24 and 32 agree to 1e-11 for {0,1,2}, 48 and 64 to
+    1e-15 for {0,1}.
 
     Raises ValueError, from ``checkpoints``, if the run has no count of H
     there.
@@ -780,16 +806,19 @@ def residuals_of(counts: Counts, h_set: tuple[int, ...], start: int = RESIDUALS_
         counts: As read_counts returns.
         h_set: The set H.
         start: The smallest x.
+        endpoint: 1/3 or 1/2.
 
     Returns:
         The residuals of H.
     """
     xs = checkpoints(counts, h_set, start)
+    n = HALF_NODES if endpoint == HALF else DEFAULT_NODES
     return Residuals(
         h_set=h_set,
         xs=tuple(xs),
         counts=tuple(count_of(counts, h_set, x) for x in xs),
-        integrals=tuple(integral_h(h_set, [float(x) for x in xs])),
+        integrals=tuple(integral_h(h_set, [float(x) for x in xs], n=n, endpoint=endpoint)),
+        endpoint=endpoint,
     )
 
 
@@ -837,6 +866,138 @@ def residuals(
         ),
     )
 
+
+def endpoint(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = MAIN_TERM_SETS,
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return B_H/I_H - 1 and the residual with rho_{1/3} and with rho_{1/2}, at every checkpoint.
+
+    Args:
+        counts: As read_counts returns.
+        sets: The sets H.
+        xs: Ignored: every checkpoint from 10^3 up is used.
+
+    Returns:
+        One row per H and checkpoint.
+
+    Raises ValueError, from ``residuals_of``, if the run has no count of a
+    set from 10^3 up.
+    """
+    del xs
+    rows = []
+    for h_set in sets:
+        third = residuals_of(counts, h_set)
+        half = residuals_of(counts, h_set, endpoint=HALF)
+        for i, x in enumerate(third.xs):
+            rows.append(
+                (
+                    "{" + set_name(h_set) + "}",
+                    power_of_ten(x),
+                    str(third.counts[i]),
+                    f"{third.integrals[i]:.1f}",
+                    f"{half.integrals[i]:.1f}",
+                    f"{third.relative()[i]:.3e}",
+                    f"{half.relative()[i]:.3e}",
+                    f"{third.normalised()[i]:.4f}",
+                    f"{half.normalised()[i]:.4f}",
+                )
+            )
+    return Table(
+        title="B_H(x) against I_H(x) with rho_{1/3} and with rho_{1/2}, at every checkpoint",
+        header=(
+            "set",
+            "x",
+            "count",
+            "integral 1/3",
+            "integral 1/2",
+            "excess 1/3",
+            "excess 1/2",
+            "residual 1/3",
+            "residual 1/2",
+        ),
+        rows=tuple(rows),
+        notes=(
+            "integral 1/3, 1/2: I_H(x) with the u integral over [0, 1/3]^k (rho, the paper's)"
+            " and over [0, 1/2]^k (rho_{1/2})",
+            "excess: B_H/I_H - 1; residual: (B_H - I_H)/sqrt(I_H); nothing fitted",
+            "rho_{1/2}: g ~ (1/2 - u)^(-1/4) at 1/2, integrated in w = (1/2 - u)^(1/4)"
+            " on [1/4, 1/2]",
+        ),
+    )
+
+
+def endpoint_share(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = MAIN_TERM_SETS,
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return the share of the excess B_H - I_H[rho_{1/3}] that the endpoint accounts for.
+
+    The share is (I_H[rho_{1/2}] - I_H[rho_{1/3}]) / (B_H - I_H[rho_{1/3}]):
+    1 if moving the endpoint from 1/3 to 1/2 closes the gap exactly.
+
+    Args:
+        counts: As read_counts returns.
+        sets: The sets H.
+        xs: The x, checkpoints of the run.
+
+    Returns:
+        One row per H and x.
+
+    Raises ValueError, from ``count_of``, if the run lacks a count.
+    """
+    rows = []
+    for h_set in sets:
+        floats = [float(x) for x in xs]
+        third = integral_h(h_set, floats)
+        half = integral_h(h_set, floats, n=HALF_NODES, endpoint=HALF)
+        for x, a, b in zip(xs, third, half, strict=True):
+            count = count_of(counts, h_set, x)
+            rows.append(
+                (
+                    "{" + set_name(h_set) + "}",
+                    power_of_ten(x),
+                    str(count),
+                    f"{count - a:.1f}",
+                    f"{b - a:.1f}",
+                    f"{(b - a) / (count - a):.4f}",
+                    f"{(count - b) / math.sqrt(b):.4f}",
+                )
+            )
+    return Table(
+        title="How much of B_H - I_H[rho_{1/3}] the endpoint 1/2 accounts for",
+        header=("set", "x", "count", "excess", "endpoint", "share", "residual 1/2"),
+        rows=tuple(rows),
+        notes=(
+            "excess: B_H - I_H[rho_{1/3}]; endpoint: I_H[rho_{1/2}] - I_H[rho_{1/3}]",
+            "share: endpoint / excess; residual 1/2: (B_H - I_H[rho_{1/2}])/sqrt(I_H[rho_{1/2}])",
+            "integrals to about 1e-11 relative or better; nothing fitted",
+        ),
+    )
+
+
+ENDPOINT_LATEX = (
+    "$H$",
+    "$x$",
+    "$B_H(x)$",
+    "$I_H[\\rho_{1/3}]$",
+    "$I_H[\\rho_{1/2}]$",
+    "$B_H/I_H[\\rho_{1/3}] - 1$",
+    "$B_H/I_H[\\rho_{1/2}] - 1$",
+    "residual, $\\rho_{1/3}$",
+    "residual, $\\rho_{1/2}$",
+)
+SHARE_LATEX = (
+    "$H$",
+    "$x$",
+    "$B_H(x)$",
+    "$B_H - I_H[\\rho_{1/3}]$",
+    "$I_H[\\rho_{1/2}] - I_H[\\rho_{1/3}]$",
+    "share",
+    "residual, $\\rho_{1/2}$",
+)
 
 RESIDUALS_LATEX = ("$H$", "$x$", "$B_H(x)$", "$I_H(x)$", "$B_H/I_H$", "$(B_H - I_H)/\\sqrt{I_H}$")
 
@@ -893,6 +1054,8 @@ TABLES = {
     "split-pairs": (split_pairs, SPLIT_LATEX),
     "reflection": (reflection, REFLECTION_LATEX),
     "residuals": (residuals, RESIDUALS_LATEX),
+    "endpoint": (endpoint, ENDPOINT_LATEX),
+    "endpoint-share": (endpoint_share, SHARE_LATEX),
 }
 DEFAULT_SETS = {
     "main-terms": MAIN_TERM_SETS,
@@ -902,4 +1065,6 @@ DEFAULT_SETS = {
     "split-pairs": SPLIT_SETS,
     "reflection": REFLECTION_SETS,
     "residuals": MAIN_TERM_SETS,
+    "endpoint": MAIN_TERM_SETS,
+    "endpoint-share": MAIN_TERM_SETS,
 }

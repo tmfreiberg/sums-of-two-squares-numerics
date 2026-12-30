@@ -31,6 +31,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 from functools import cache
 from typing import Any
 
@@ -44,6 +45,9 @@ from sums_of_two_squares_numerics.tilted import series_grid
 
 DEFAULT_NODES = 48
 DEFAULT_DPS = 30
+THIRD = Fraction(1, 3)
+HALF = Fraction(1, 2)
+ENDPOINTS = (THIRD, HALF)
 
 type Real = Any  # an mpmath mpf; mpmath has no type information
 
@@ -121,10 +125,10 @@ def g_weight(v: Real) -> Real:
 
 
 def g_density(t: Real) -> Real:
-    """Return g(t), for 0 < t <= 1/3.
+    """Return g(t), for 0 < t < 1/2 (it grows like (1/2 - t)^(-1/4) there).
 
     Args:
-        t: Real, 0 < t <= 1/3.
+        t: Real, 0 < t < 1/2.
 
     Returns:
         g(t) = G(sqrt t) / (2 sqrt t).
@@ -155,22 +159,33 @@ class Nodes:
 
 
 @cache
-def nodes(n: int = DEFAULT_NODES, dps: int = DEFAULT_DPS) -> Nodes:
-    """Return n Gauss--Legendre nodes with the density folded into their weights.
+def nodes(n: int = DEFAULT_NODES, dps: int = DEFAULT_DPS, endpoint: Fraction = THIRD) -> Nodes:
+    """Return Gauss--Legendre nodes on [0, endpoint] with the density folded into their weights.
+
+    For the endpoint 1/3 (rho = rho_{1/3}, the paper's): n nodes in v =
+    sqrt(u). For 1/2 (rho_{1/2}, the paper's remark on the endpoint): g
+    grows like (1/2 - u)^(-1/4) at 1/2, where A(2 - 2u) diverges, so [0,
+    1/2] is split at 1/4: n nodes in v = sqrt(u) on [0, 1/4], n in w = (1/2
+    - u)^(1/4) on [1/4, 1/2], where g(u) 4 w^3 is smooth. 2n in all.
 
     Args:
-        n: The number of nodes, at least 1.
+        n: The number of nodes (per piece), at least 1.
         dps: The decimal digits to compute them with.
+        endpoint: 1/3 or 1/2.
 
     Returns:
         The nodes; computing them evaluates G n times (about a second for
         48 at 30 digits), so they are kept.
 
     Raises:
-        ValueError: If n is less than 1.
+        ValueError: If n is less than 1 or the endpoint is neither.
     """
     if n < 1:
         raise ValueError(f"need at least one node, got {n}")
+    if endpoint not in ENDPOINTS:
+        raise ValueError(f"the endpoint is 1/3 or 1/2, got {endpoint}")
+    if endpoint == HALF:
+        return _half_nodes(n, dps)
     with mp.workdps(dps):
         top = 1 / mpmath.sqrt(3)
         xs, ws = mpmath.gauss_quadrature(n, "legendre")
@@ -180,6 +195,37 @@ def nodes(n: int = DEFAULT_NODES, dps: int = DEFAULT_DPS) -> Nodes:
             weights=tuple(w * top / 2 * g_weight(v) for v, w in zip(vs, ws, strict=True)),
             dps=dps,
         )
+
+
+def _half_nodes(n: int, dps: int) -> Nodes:
+    """Return the 2n nodes on [0, 1/2], as ``nodes`` describes.
+
+    Args:
+        n: Nodes per piece.
+        dps: The decimal digits.
+
+    Returns:
+        The nodes, u increasing.
+    """
+    with mp.workdps(dps):
+        xs, ws = mpmath.gauss_quadrature(n, "legendre")
+        us: list[Real] = []
+        weights: list[Real] = []
+        top = mpf(1) / 2
+        for x, w in zip(xs, ws, strict=True):
+            v = (x + 1) * top / 2
+            us.append(v * v)
+            weights.append(w * top / 2 * g_weight(v))
+        far = mpf(1) / mpmath.sqrt(2)
+        pieces = []
+        for x, w in zip(xs, ws, strict=True):
+            z = (x + 1) * far / 2
+            u = mpf(1) / 2 - z**4
+            pieces.append((u, w * far / 2 * 4 * z**3 * g_density(u)))
+        for u, weight in sorted(pieces):
+            us.append(u)
+            weights.append(weight)
+        return Nodes(u=tuple(us), weights=tuple(weights), dps=dps)
 
 
 def model_count(x: Real, grid: Nodes | None = None) -> Real:
@@ -222,21 +268,24 @@ def integral_b(x: Real, grid: Nodes | None = None) -> Real:
         return model_count(x, grid) - model_count(2, grid)
 
 
-def integral_b_tanh_sinh(x: Real, dps: int = DEFAULT_DPS) -> Real:
+def integral_b_tanh_sinh(x: Real, dps: int = DEFAULT_DPS, endpoint: Fraction = THIRD) -> Real:
     """Return I_{0}(x) by mpmath's tanh-sinh quadrature in u, the second method.
+
+    Tanh-sinh copes with the singularities of g at 0 and, for the endpoint
+    1/2, at 1/2, without any change of variable.
 
     Args:
         x: Real, at least 2.
         dps: The decimal digits to work with.
+        endpoint: 1/3 or 1/2.
 
     Returns:
         I_{0}(x).
     """
     with mp.workdps(dps):
         x = mpf(x)
-        return mpmath.quad(
-            lambda u: g_density(u) * (x ** (1 - u) - mpf(2) ** (1 - u)), [0, mpf(1) / 3]
-        )
+        top = mpf(endpoint.numerator) / endpoint.denominator
+        return mpmath.quad(lambda u: g_density(u) * (x ** (1 - u) - mpf(2) ** (1 - u)), [0, top])
 
 
 def rho(t: Real, grid: Nodes | None = None) -> Real:
@@ -279,7 +328,12 @@ def _t_integral(sigma: npt.NDArray[np.float64], x: float) -> npt.NDArray[np.floa
     return np.asarray(np.where(small, log_x - log_2, general), dtype=np.float64)
 
 
-def integral_h(h_set: Sequence[int], xs: Sequence[float], n: int = DEFAULT_NODES) -> list[float]:
+def integral_h(
+    h_set: Sequence[int],
+    xs: Sequence[float],
+    n: int = DEFAULT_NODES,
+    endpoint: Fraction = THIRD,
+) -> list[float]:
     """Return I_H(x) at each x, by a tensor Gauss--Legendre rule in v = sqrt(u).
 
     Raises ValueError, from ``tilted.series_grid``, if H is not increasing
@@ -293,19 +347,25 @@ def integral_h(h_set: Sequence[int], xs: Sequence[float], n: int = DEFAULT_NODES
     Args:
         h_set: The set H, increasing.
         xs: The values of x, each at least 2.
-        n: Nodes along each axis.
+        n: Nodes along each axis (per piece, for the endpoint 1/2).
+        endpoint: 1/3, the paper's rho, or 1/2, rho_{1/2}: the u integral
+            over [0, endpoint]^k.
 
     Returns:
         I_H(x) for each x, in double precision (8 digits are claimed; the
         tests check that more nodes change none).
     """
     hs = tuple(h_set)
-    u = np.array([float(a) for a in nodes(n).u])
-    return _tensor_integral(series_grid(hs, u), len(hs), xs, n)
+    u = np.array([float(a) for a in nodes(n, endpoint=endpoint).u])
+    return _tensor_integral(series_grid(hs, u), len(hs), xs, n, endpoint)
 
 
 def _tensor_integral(
-    series: npt.NDArray[np.float64] | float, k: int, xs: Sequence[float], n: int
+    series: npt.NDArray[np.float64] | float,
+    k: int,
+    xs: Sequence[float],
+    n: int,
+    endpoint: Fraction = THIRD,
 ) -> list[float]:
     """Return the integral over [0, 1/3]^k of series prod (1 - u_j) g(u_j) times the t integral.
 
@@ -314,18 +374,20 @@ def _tensor_integral(
         k: The number of axes.
         xs: The values of x, each at least 2.
         n: Nodes along each axis.
+        endpoint: 1/3 or 1/2, as ``nodes`` takes it.
 
     Returns:
         One value per x.
     """
-    grid = nodes(n)
+    grid = nodes(n, endpoint=endpoint)
     u = np.array([float(a) for a in grid.u])
     w = np.array([float(b) for b in grid.weights]) * (1 - u)
-    weight = np.broadcast_to(np.asarray(series, dtype=np.float64), (n,) * k)
-    sigma = np.zeros((n,) * k)
+    size = len(grid.u)
+    weight = np.broadcast_to(np.asarray(series, dtype=np.float64), (size,) * k)
+    sigma = np.zeros((size,) * k)
     for j in range(k):
         shape = [1] * k
-        shape[j] = n
+        shape[j] = size
         weight = weight * w.reshape(shape)
         sigma = sigma + u.reshape(shape)
     return [float(np.sum(weight * _t_integral(sigma, float(x)))) for x in xs]

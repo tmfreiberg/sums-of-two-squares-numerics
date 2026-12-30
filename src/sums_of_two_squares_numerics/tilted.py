@@ -15,6 +15,12 @@ three parts are evaluated on the whole grid at once with numpy:
   (``PrimeSumInterpolant``). Monomials with s above S_TOP add less than
   P^(1 - S_TOP) and are left out.
 
+With u up to 1/3, s >= 4/3. With u up to (not at) 1/2, for the endpoint
+1/2, the class 1 mod 4 needs s down to 1, where Pi_1(s) = -(1/2) log(s-1)
++ an analytic function; ``NearOneInterpolant`` interpolates that
+function on [1, 4/3]. The class 3 mod 4 enters at s = 2 a + 2 sum b (1 -
+u), never below 2.
+
 The tests check the grid against ``series.singular_series`` point by point
 to 10^-12 relative: double precision suffices for the 8 digits the
 integrals report.
@@ -43,6 +49,8 @@ from sums_of_two_squares_numerics.series import (
 S_BOTTOM = 4 / 3
 S_TOP = 8.0
 CHEBYSHEV_DEGREE = 60
+NEAR_DEGREE = 30
+U_MAX = 1 / 2
 
 type Floats = npt.NDArray[np.float64]
 
@@ -70,7 +78,13 @@ class PrimeSumInterpolant:
 
         Returns:
             Pi_c(s).
+
+        Raises:
+            ValueError: If an s is below S_BOTTOM, where this fit does not
+                hold.
         """
+        if np.any(s < S_BOTTOM - 1e-12):
+            raise ValueError(f"s below {S_BOTTOM}: use NearOneInterpolant there")
         z = (2 * np.minimum(s, S_TOP) - (S_BOTTOM + S_TOP)) / (S_TOP - S_BOTTOM)
         smooth = np.polynomial.chebyshev.chebval(z, self.coefficients)
         values = smooth * np.power(float(self.cutoff), 1 - s)
@@ -102,6 +116,89 @@ def interpolant(residue: int, cutoff: int) -> PrimeSumInterpolant:
             values.append(float(prime_sum_tail(s, residue, cutoff) * mpf(cutoff) ** (s - 1)))
     coefficients = np.polynomial.chebyshev.chebfit([float(z) for z in zs], values, CHEBYSHEV_DEGREE)
     return PrimeSumInterpolant(residue, cutoff, tuple(float(c) for c in coefficients))
+
+
+@dataclass(frozen=True)
+class NearOneInterpolant:
+    """Pi_1(s), the sum of p^-s over p > P, p = 1 mod 4, for 1 < s <= 4/3.
+
+    Pi_1(s) + (1/2) log(s - 1) is analytic near s = 1 (the pole of zeta,
+    shared half by each class), so it is fitted by Chebyshev polynomials
+    on [1, S_BOTTOM] and the logarithm added back.
+
+    Attributes:
+        cutoff: P.
+        coefficients: Chebyshev coefficients of Pi_1(s) + (1/2) log(s-1)
+            in the variable mapped from [1, S_BOTTOM] to [-1, 1].
+    """
+
+    cutoff: int
+    coefficients: tuple[float, ...]
+
+    def __call__(self, s: Floats) -> Floats:
+        """Evaluate Pi_1 at each s.
+
+        Args:
+            s: Values of s, each in (1, S_BOTTOM].
+
+        Returns:
+            Pi_1(s).
+
+        Raises:
+            ValueError: If an s is outside (1, S_BOTTOM].
+        """
+        if np.any(s <= 1) or np.any(s > S_BOTTOM + 1e-12):
+            raise ValueError(f"s must lie in (1, {S_BOTTOM}]")
+        z = (2 * s - (1 + S_BOTTOM)) / (S_BOTTOM - 1)
+        result: Floats = np.polynomial.chebyshev.chebval(z, self.coefficients) - np.log(s - 1) / 2
+        return result
+
+
+@cache
+def near_one(cutoff: int) -> NearOneInterpolant:
+    """Build the interpolant of Pi_1 on (1, 4/3] for one cut-off, from exact values.
+
+    Args:
+        cutoff: P.
+
+    Returns:
+        The interpolant; NEAR_DEGREE + 1 exact prime sums, kept.
+    """
+    n = NEAR_DEGREE + 1
+    with mp.workdps(30):
+        zs = [mpmath.cos(mpmath.pi * (j + mpf(1) / 2) / n) for j in range(n)]
+        values = []
+        for z in zs:
+            s = (z * (S_BOTTOM - 1) + 1 + S_BOTTOM) / 2
+            values.append(float(prime_sum_tail(s, 1, cutoff) + mpmath.log(s - 1) / 2))
+    coefficients = np.polynomial.chebyshev.chebfit([float(z) for z in zs], values, NEAR_DEGREE)
+    return NearOneInterpolant(cutoff, tuple(float(c) for c in coefficients))
+
+
+def prime_sum_grid(residue: int, cutoff: int, s: Floats) -> Floats:
+    """Return Pi_c(s) at each s > 1, from whichever interpolant covers it.
+
+    Args:
+        residue: 1 or 3.
+        cutoff: P.
+        s: Values of s, each above 1 (at least S_BOTTOM for residue 3).
+
+    Returns:
+        Pi_c(s); 0 above S_TOP.
+
+    Raises:
+        ValueError: If residue 3 is asked for below S_BOTTOM; the
+            interpolants raise it too for an s out of their range.
+    """
+    low = s < S_BOTTOM
+    if not np.any(low):
+        return interpolant(residue, cutoff)(s)
+    if residue != 1:
+        raise ValueError(f"Pi_3 is not interpolated below {S_BOTTOM}")
+    result = np.empty_like(s)
+    result[low] = near_one(cutoff)(s[low])
+    result[~low] = interpolant(residue, cutoff)(s[~low])
+    return result
 
 
 def _along(values: Floats, axis: int, k: int) -> Floats:
@@ -205,7 +302,8 @@ def series_grid(
 
     Args:
         h_set: The set H, distinct integers, increasing.
-        u: The nodes along each axis, each in [0, 1/3].
+        u: The nodes along each axis, each in [0, 1/2): 1/2 itself is a
+            singularity of S(H; u).
         cutoff: P, at least the largest difference of H.
         weight: W, where the log expansion is cut.
         tail: False to leave out the primes above P altogether, as the
@@ -222,8 +320,8 @@ def series_grid(
     hs = tuple(h_set)
     if list(hs) != sorted(set(hs)):
         raise ValueError(f"H must be distinct and increasing, got {hs}")
-    if u.min() < 0 or u.max() > 1 / 3 + 1e-15:
-        raise ValueError("the nodes must lie in [0, 1/3]")
+    if u.min() < 0 or u.max() >= U_MAX:
+        raise ValueError("the nodes must lie in [0, 1/2)")
     if cutoff < max(2, hs[-1] - hs[0]):
         raise ValueError(f"P must be at least 2 and the largest difference of H, got {cutoff}")
     k = len(hs)
@@ -241,12 +339,13 @@ def series_grid(
             inner = inner + (1 - 1 / p) * _along(r / (1 - r), j, k)
         log_value = log_value + np.log(inner)
     for residue, scale in ((1, 1.0), (3, 2.0)) if tail else ():
-        pi = interpolant(residue, cutoff)
         exponents = [scale * (1 - u)] * k
         for mono, coefficient in log_expansion(k, weight).items():
             s: Floats | float = float(mono[0])
             for j in range(k):
                 if mono[j + 1]:
                     s = s + mono[j + 1] * _along(exponents[j], j, k)
-            log_value = log_value + float(coefficient) * pi(np.broadcast_to(s, log_value.shape))
+            log_value = log_value + float(coefficient) * prime_sum_grid(
+                residue, cutoff, np.array(np.broadcast_to(s, log_value.shape))
+            )
     return np.exp(log_value)

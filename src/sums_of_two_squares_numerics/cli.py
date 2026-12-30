@@ -40,6 +40,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 from sums_of_two_squares_numerics import crosscheck, plots, tables
+from sums_of_two_squares_numerics.integrals import HALF
 from sums_of_two_squares_numerics.runs import (
     RunError,
     apply_run,
@@ -430,19 +431,22 @@ def plot_command(
     if isinstance(read, int):
         return read
     counts, digest = read
+    chosen = sets or tables.MAIN_TERM_SETS
     try:
-        data = plots.residuals(counts, sets or tables.MAIN_TERM_SETS)
+        data = plots.residuals(counts, chosen)
+        half = plots.residuals(counts, chosen, HALF) if name in plots.WITH_HALF else None
     except ValueError as error:
         print(f"{PROG} plot: {error}", file=sys.stderr)
         return 2
-    for item in data:
-        values = item.normalised()
-        print(
-            f"{{{set_name(item.h_set)}}}: {len(values)} checkpoints from {item.xs[0]} "
-            f"to {item.xs[-1]}; residual at the last {values[-1]:.2f}, "
-            f"range {min(values):.2f} to {max(values):.2f}; "
-            f"B_H/I_H - 1 at the last {item.relative()[-1]:.3e}"
-        )
+    for label, items in (("rho_{1/3}", data), ("rho_{1/2}", half or [])):
+        for item in items:
+            values = item.normalised()
+            print(
+                f"{label} {{{set_name(item.h_set)}}}: {len(values)} checkpoints from "
+                f"{item.xs[0]} to {item.xs[-1]}; residual at the last {values[-1]:.2f}, "
+                f"range {min(values):.2f} to {max(values):.2f}; "
+                f"B_H/I_H - 1 at the last {item.relative()[-1]:.3e}"
+            )
     if not apply:
         print("Dry run: nothing written. Run again with --apply and the files to save.")
         return 0
@@ -450,7 +454,7 @@ def plot_command(
         f"made by {PROG} {version(DIST)}, source {code_source()}: {PROG} plot {name} {run}; "
         f"from {run}/counts.csv, sha256 {digest}"
     )
-    figure = plots.FIGURES[name](data)
+    figure = plots.FIGURES[name](data, half)
     try:
         for target in files:
             plots.save(figure, as_path(target), provenance)

@@ -7,9 +7,23 @@ from pathlib import Path
 
 import pytest
 
-from sums_of_two_squares_numerics.integrals import integral_h
-from sums_of_two_squares_numerics.plots import FIGURES, ratio_figure, residual_figure, save
-from sums_of_two_squares_numerics.tables import Residuals, checkpoints, residuals
+from sums_of_two_squares_numerics.integrals import HALF, integral_h
+from sums_of_two_squares_numerics.plots import (
+    FIGURES,
+    SECOND,
+    SERIES,
+    ratio_figure,
+    residual_figure,
+    save,
+)
+from sums_of_two_squares_numerics.tables import (
+    HALF_NODES,
+    Residuals,
+    checkpoints,
+    endpoint,
+    endpoint_share,
+    residuals,
+)
 
 ONE = Residuals((0, 1), (1000, 10000, 100000), (121, 1110, 9900), (121.0, 1100.0, 10000.0))
 
@@ -74,12 +88,47 @@ def test_relative_excess_is_count_over_integral_less_one() -> None:
 
 
 def test_the_ratio_figure_is_log_log_when_every_value_is_positive() -> None:
-    """All positive: both axes logarithmic; one value not positive: y linear, with 0 marked."""
+    """All positive: both axes logarithmic; one value not positive: y symmetric-log, 0 marked."""
     positive = Residuals((0,), (1000, 10000), (130, 1110), (121.0, 1100.0))
     panel = ratio_figure([positive]).axes[0]
     assert (panel.get_xscale(), panel.get_yscale()) == ("log", "log")
     assert not panel.lines[:-1]
     panel = ratio_figure([ONE]).axes[0]
-    assert panel.get_yscale() == "linear"
+    assert panel.get_yscale() == "symlog"
     assert len(panel.lines) == 2
-    assert set(FIGURES) == {"residuals", "ratios"}
+    assert set(FIGURES) == {"residuals", "ratios", "residuals-endpoint", "ratios-endpoint"}
+
+
+def test_rho_one_half_is_drawn_beside_rho_one_third() -> None:
+    """Two lines a panel and a legend; a ratio below 0 makes the y axis symmetric-log."""
+    positive = Residuals((0,), (1000, 10000), (130, 1110), (121.0, 1100.0))
+    half = Residuals((0,), (1000, 10000), (130, 1110), (128.0, 1112.0), endpoint=HALF)
+    figure = ratio_figure([positive], [half])
+    panel = figure.axes[0]
+    assert panel.get_yscale() == "symlog"
+    colours = {line.get_color() for line in panel.lines}
+    assert {SERIES, SECOND} <= colours
+    assert [t.get_text() for t in figure.legends[0].get_texts()] == [
+        "$\\rho = \\rho_{1/3}$",
+        "$\\rho = \\rho_{1/2}$",
+    ]
+    assert len(residual_figure([positive], [half]).axes[0].lines) == 3
+    with pytest.raises(ValueError, match="same sets"):
+        ratio_figure([positive], [Residuals((0, 1), (1000,), (1,), (1.0,))])
+
+
+def test_the_endpoint_tables_from_counts_equal_to_the_rho_one_half_integrals() -> None:
+    """With B = round(I_H[rho_{1/2}]): its residual within 0.5/sqrt(I) of 0, and the share 1."""
+    xs = [1000, 10**6]
+    half = integral_h((0, 1), [float(x) for x in xs], n=HALF_NODES, endpoint=HALF)
+    counts = {(x, "0 1"): round(v) for x, v in zip(xs, half, strict=True)}
+    table = endpoint(counts, [(0, 1)])
+    assert [row[:2] for row in table.rows] == [("{0 1}", "1e3"), ("{0 1}", "1e6")]
+    for row, value in zip(table.rows, half, strict=True):
+        assert abs(float(row[8])) <= 0.5 / math.sqrt(value) + 1e-4
+        assert float(row[7]) > 0
+    share = endpoint_share(counts, [(0, 1)], xs)
+    for row, value in zip(share.rows, half, strict=True):
+        excess = float(row[3])
+        assert abs(float(row[5]) - 1) <= (0.5 + 0.1) / excess + 1e-4
+        assert abs(float(row[6])) <= 0.5 / math.sqrt(value) + 1e-4

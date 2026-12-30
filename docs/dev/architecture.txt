@@ -81,7 +81,11 @@ vectorised; beyond P each monomial's prime sum Pi_c(s) from a Chebyshev
 interpolant of Pi_c(s) P^(s-1) on [4/3, 8], built once from exact
 values computed with enough digits to survive the cancellation inside
 prime_sum_tail (at s = 8, P = 1000, the sum is 10^-23 of log zeta).
-Agrees with series point by point to 10^-13.
+With u up to 1/2 (rho_{1/2}) the class 1 mod 4 needs s down to 1:
+NearOneInterpolant fits Pi_1(s) + (1/2) log(s - 1), analytic there, on
+[1, 4/3]; prime_sum_grid picks the interpolant. The class 3 mod 4 never
+goes below s = 2. Agrees with series point by point to 10^-13, up to
+u = 0.499.
 
 integrals: g, its weight G(v) = 2 v g(v^2) in v = sqrt(u) (smooth: the
 u^(-1/2) of g cancels), A(s) from an identity of zeta and L with no
@@ -90,6 +94,12 @@ I_{0}(x) = the integral of g(u) (x^(1-u) - 2^(1-u)); I_H(x) = the
 integral over [0, 1/3]^k of S(H; u) prod (1 - u_j) g(u_j) times the t
 integral of t^(-sum u), done in closed form. 48 nodes a side; 64 change
 nothing above 10^-13. The second quadrature is mpmath's tanh-sinh in u.
+The endpoint 1/2 (rho_{1/2}, the paper's remark on the endpoint 1/3): g
+grows like (1/2 - u)^(-1/4) there, as A(2 - 2u) diverges, so the nodes
+split [0, 1/2] at 1/4, in v = sqrt(u) below and w = (1/2 - u)^(1/4)
+above, where the integrand is smooth again. S(H; u) stays bounded (it
+falls to 0 as two u_j approach 1/2). I_{0} agrees with tanh-sinh to
+10^-14; 24 and 32 nodes a piece agree to 10^-11 for {0,1,2}.
 Measured: the paper repo's old script (primes to 10^5 on the grid, no
 tail) made I_H about 5 * 10^-7 too large: the 7th digit of the ratios.
 The predicted ratio has two versions, the density I_{0}(x)/x or, given
@@ -120,12 +130,17 @@ E/L^2 for two sets, and against the same ratio of the integrals
 (_pair_point holds the formulas). Noise is the Poisson scale with the
 counts taken as independent; it is a scale, not a fitted error.
 residuals: B_H and I_H at every checkpoint from 10^3 up (Residuals,
-residuals_of), shared with plots.
+residuals_of), shared with plots; Residuals carries its endpoint.
+endpoint, endpoint-share: the same with rho_{1/2} beside rho_{1/3}, and
+the share of B_H - I_H[rho_{1/3}] that I_H[rho_{1/2}] - I_H[rho_{1/3}] is.
 
 plots: matplotlib's Figure object, never pyplot, so no global state and
 no display. _small_multiples draws one panel per set, axes shared, the
 y axis logarithmic when every value is positive; residual_figure and
-ratio_figure (B_H/I_H - 1) pass it what to draw, FIGURES names them; save
+ratio_figure (B_H/I_H - 1) pass it what to draw, with rho_{1/2}'s values
+beside if given (a second colour and a legend; ratios go symmetric-log
+when a value is not positive); FIGURES names them, WITH_HALF the ones
+that draw both endpoints; save
 writes PDF (no dates, so a figure saves the same twice) or PNG, with how
 it was made in the metadata. The cli's plot command verifies the run,
 prints a line per set, and with --apply saves each file named.

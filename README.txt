@@ -67,12 +67,19 @@ the defaults are the paper's. The tables:
     reflection   B_{0,1,4}/B_{0,3,4} against 3/2 and its corrections
     residuals    B_H/I_H and (B_H - I_H)/sqrt(I_H) at every checkpoint
                  from 10^3 up, for the main-terms sets
+    endpoint     the same with rho_{1/3} (the u integral over [0, 1/3],
+                 the paper's rho) beside rho_{1/2} (over [0, 1/2])
+    endpoint-share  at the paper's x, (I_H[rho_{1/2}] - I_H[rho_{1/3}])
+                 / (B_H - I_H[rho_{1/3}]): how much of the excess of the
+                 count over I_H the endpoint accounts for
 
 plot draws a figure from a finished run (checked against its manifest
 first), prints what it shows, and with --apply saves it to each FILE
 named, .pdf or .png. residuals: (B_H - I_H)/sqrt(I_H) against x, one
 panel per set; ratios: B_H/I_H - 1 against x, the same panels, on a log
-scale when every value is positive. How a figure was made is in the
+scale when every value is positive (symmetric-log, linear within 10^-7
+of 0, otherwise). residuals-endpoint and ratios-endpoint draw the same
+with rho_{1/3} and rho_{1/2} in each panel. How a figure was made is in the
 file's metadata (the PDF's Subject, the PNG's Description), not on the
 image.
 
@@ -84,12 +91,16 @@ The files in results/ were made by
         --csv results/refined-1e12.csv --tex results/refined-1e12.tex
 
 and the same for pairs, pairs-summary, split-pairs and reflection, each
-to results/NAME-1e12.csv and .tex; residuals to its CSV only; and
+to results/NAME-1e12.csv and .tex; residuals and endpoint to their CSV
+only; and
 
     uv run sots plot residuals runs/1e12 --apply \
         results/residuals-1e12.pdf results/residuals-1e12.png
     uv run sots plot ratios runs/1e12 --apply \
         results/ratios-1e12.pdf results/ratios-1e12.png
+
+and the same for residuals-endpoint and ratios-endpoint, to
+results/NAME-1e12.pdf and .png.
 
 Each file's comment lines name the command, the commit and the checksum
 of the counts it read. A table takes up to two minutes (the pair tables

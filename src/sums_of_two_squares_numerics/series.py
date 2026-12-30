@@ -49,7 +49,7 @@ from sums_of_two_squares_numerics.local import as_tuple, in_local_set
 DEFAULT_CUTOFF = 1000
 DEFAULT_WEIGHT = 6
 DEFAULT_DPS = 20
-U_BOUND = Fraction(1, 3)
+U_BOUND = Fraction(1, 2)
 
 # The character chi_-4, as mpmath.dirichlet takes it: chi(n) for n mod 4.
 CHI_MINUS_4 = (0, 1, 0, -1)
@@ -131,7 +131,7 @@ def _pairs(
 
     Args:
         h_set: The set H, distinct integers, in the order of ``u``.
-        u: One tilt per element of H, each at most 1/3 in size; zeros if
+        u: One tilt per element of H, each below 1/2 in size; zeros if
             None.
 
     Returns:
@@ -146,8 +146,8 @@ def _pairs(
     tilts = [mpf(0)] * len(given) if u is None else [mpf(x) for x in u]
     if len(tilts) != len(given):
         raise ValueError(f"u needs one tilt per element of H: {len(given)}, got {len(tilts)}")
-    if any(abs(t) > mpf(U_BOUND.numerator) / U_BOUND.denominator for t in tilts):
-        raise ValueError(f"each tilt must be at most 1/3 in size, got {[str(t) for t in tilts]}")
+    if any(abs(t) >= mpf(U_BOUND.numerator) / U_BOUND.denominator for t in tilts):
+        raise ValueError(f"each tilt must be below 1/2 in size, got {[str(t) for t in tilts]}")
     order = sorted(range(len(given)), key=lambda j: given[j])
     return tuple(given[j] for j in order), tuple(tilts[j] for j in order)
 
@@ -168,7 +168,7 @@ def local_tilted_factor(h_set: Iterable[int], p: int, u: Sequence[Real] | None =
     Args:
         h_set: The set H, distinct integers, in the order of ``u``.
         p: A prime.
-        u: One tilt per element of H, at most 1/3 in size; zeros if None.
+        u: One tilt per element of H, below 1/2 in size; zeros if None.
 
     Returns:
         S_p(H; u); at u = 0, delta_H(p) / delta_p^k.
@@ -547,7 +547,7 @@ def singular_series(
 
     Args:
         h_set: The set H, distinct integers, in the order of ``u``.
-        u: One tilt per element of H, each at most 1/3 in size.
+        u: One tilt per element of H, each below 1/2 in size.
         cutoff: P: the primes up to P are multiplied in one by one, those
             above go in by ``prime_sum_tail``. At least the largest
             difference of H.

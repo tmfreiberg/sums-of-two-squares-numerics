@@ -267,7 +267,7 @@ def test_beta_does_not_depend_on_the_cutoff() -> None:
     ("call", "message"),
     [
         (lambda: singular_series([0, 1], [0.1]), "one tilt per element"),
-        (lambda: singular_series([0, 1], [0.5, 0]), "at most 1/3"),
+        (lambda: singular_series([0, 1], [0.5, 0]), "below 1/2"),
         (lambda: singular_series([0, 100], cutoff=50), "largest difference"),
         (lambda: local_tilted_factor([0, 1], 9), "must be prime"),
         (lambda: log_expansion(0, 6), "need k >= 1"),

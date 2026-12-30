@@ -147,6 +147,9 @@ def test_plot_draws_from_a_run_and_saves_only_with_apply(tmp_path: Path) -> None
     ratios = tmp_path / "q.png"
     assert command("plot", "ratios", str(out), str(ratios), "--set", "0", "--apply").returncode == 0
     assert ratios.read_bytes().startswith(b"\x89PNG")
+    both = command("plot", "ratios-endpoint", str(out), "--set", "0")
+    assert both.returncode == 0, both.stderr
+    assert "rho_{1/2} {0}: 11 checkpoints from 1000 to 20000" in both.stdout
     assert command("plot", "residuals", str(out), "--apply").returncode == 2
     bad = command("plot", "residuals", str(out), str(tmp_path / "r.svg"))
     assert bad.returncode == 2

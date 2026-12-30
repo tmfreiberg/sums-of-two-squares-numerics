@@ -15,9 +15,22 @@ import numpy as np
 import pytest
 from mpmath import mpf
 
-from sums_of_two_squares_numerics.integrals import integral_b, integral_h, predicted_ratio
+from sums_of_two_squares_numerics.integrals import (
+    HALF,
+    integral_b,
+    integral_h,
+    nodes,
+    predicted_ratio,
+)
 from sums_of_two_squares_numerics.series import correction_terms, prime_sum_tail, singular_series
-from sums_of_two_squares_numerics.tilted import S_BOTTOM, S_TOP, interpolant, series_grid
+from sums_of_two_squares_numerics.tilted import (
+    S_BOTTOM,
+    S_TOP,
+    interpolant,
+    near_one,
+    prime_sum_grid,
+    series_grid,
+)
 
 POINTS = np.array([0.0, 0.07, 0.2, 1 / 3])
 
@@ -47,14 +60,67 @@ def test_the_grid_matches_the_series_point_by_point(hs: tuple[int, ...]) -> None
         assert abs(grid[index] / exact - 1) < 1e-13
 
 
+def test_pi_one_near_s_one_matches_exact_prime_sums() -> None:
+    """Pi_1(s) on (1, 4/3], log singularity and all, within 10^-12 relative of the exact sum."""
+    pi = near_one(1000)
+    with mpmath.workdps(30):
+        for s in [1 + 1e-12, 1 + 1e-6, 1.001, 1.05, 1.2, S_BOTTOM]:
+            exact = float(prime_sum_tail(mpf(s), 1, 1000))
+            assert abs(pi(np.array([s]))[0] / exact - 1) < 1e-12
+
+
+def test_the_prime_sum_grid_takes_each_s_from_its_interpolant() -> None:
+    """Below 4/3 from near_one, above from the Chebyshev fit; Pi_3 and s <= 1 refused there."""
+    s = np.array([1.01, 1.5, 1.2, 3.0])
+    got = prime_sum_grid(1, 1000, s)
+    assert got[0] == near_one(1000)(np.array([1.01]))[0]
+    assert got[1] == interpolant(1, 1000)(np.array([1.5]))[0]
+    assert prime_sum_grid(3, 1000, np.array([2.0]))[0] == interpolant(3, 1000)(np.array([2.0]))[0]
+    with pytest.raises(ValueError, match="Pi_3"):
+        prime_sum_grid(3, 1000, s)
+    with pytest.raises(ValueError, match="NearOne"):
+        interpolant(1, 1000)(np.array([1.2]))
+    with pytest.raises(ValueError, match=r"\(1, "):
+        near_one(1000)(np.array([1.0]))
+
+
+@pytest.mark.parametrize("hs", [(0, 1), (0, 2), (0, 1, 2)])
+def test_the_grid_matches_the_series_up_to_one_half(hs: tuple[int, ...]) -> None:
+    """Above 1/3, where Pi_1 is needed near s = 1, the grid agrees with the series to 10^-13."""
+    points = np.array([0.0, 0.4, 0.49, 0.499])
+    grid = series_grid(hs, points)
+    for corner in [(1, 2, 3), (3, 3, 3), (3, 0, 3), (2, 1, 0)]:
+        index = corner[: len(hs)]
+        exact = float(singular_series(hs, [points[i] for i in index]))
+        assert abs(grid[index] / exact - 1) < 1e-13
+
+
 def test_the_grid_refuses_what_it_cannot_do() -> None:
-    """H out of order, a node outside [0, 1/3], or P below a difference."""
+    """H out of order, a node outside [0, 1/2), or P below a difference."""
     with pytest.raises(ValueError, match="increasing"):
         series_grid((1, 0), POINTS)
-    with pytest.raises(ValueError, match=r"\[0, 1/3\]"):
+    with pytest.raises(ValueError, match=r"\[0, 1/2\)"):
         series_grid((0, 1), np.array([0.5]))
     with pytest.raises(ValueError, match="largest difference"):
         series_grid((0, 2000), POINTS)
+
+
+def test_one_element_gives_i_of_b_with_either_endpoint() -> None:
+    """For H = {0}, S = 1 and I_H is I_{0}, with rho_{1/2} as with rho."""
+    value = integral_h((0,), [1e9], n=32, endpoint=HALF)[0]
+    with mpmath.workdps(30):
+        assert abs(value / float(integral_b(10**9, nodes(32, endpoint=HALF))) - 1) < 1e-13
+
+
+@pytest.mark.parametrize(
+    ("hs", "n"), [((0, 1), 24), pytest.param((0, 1, 2), 16, marks=pytest.mark.slow)]
+)
+def test_with_rho_one_half_more_nodes_change_nothing(hs: tuple[int, ...], n: int) -> None:
+    """I_H with rho_{1/2}: n against 32 nodes a piece, to 10^-10 relative at 10^9 and 10^12."""
+    few = integral_h(hs, [1e9, 1e12], n=n, endpoint=HALF)
+    many = integral_h(hs, [1e9, 1e12], n=32, endpoint=HALF)
+    for a, b in zip(few, many, strict=True):
+        assert abs(a / b - 1) < 1e-10
 
 
 def test_one_element_gives_i_of_b() -> None:

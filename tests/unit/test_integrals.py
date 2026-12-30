@@ -9,12 +9,15 @@ over t; and the paper's check values B(x)/I_{0}(x) at 10^9 and 9 * 10^9.
 
 from __future__ import annotations
 
+from fractions import Fraction
+
 import mpmath
 import pytest
 from mpmath import mpf
 
 from sums_of_two_squares_numerics.arith import primes_up_to
 from sums_of_two_squares_numerics.integrals import (
+    HALF,
     _minus_t_zeta,
     g_density,
     g_weight,
@@ -83,6 +86,22 @@ def test_tanh_sinh_in_u_agrees() -> None:
         assert abs(integral_b(10**9) / integral_b_tanh_sinh(10**9, dps=20) - 1) < mpf(10) ** -10
 
 
+@pytest.mark.slow
+def test_rho_one_half_agrees_with_tanh_sinh() -> None:
+    """I_{0} with rho_{1/2}: the split Gauss--Legendre rule against tanh-sinh on [0, 1/2].
+
+    Tanh-sinh takes g's (1/2 - u)^(-1/4) at 1/2 as it comes; the rule
+    removes it by w = (1/2 - u)^(1/4). They agree to 10^-13 relative (1.2e-14
+    with tanh-sinh at 25 digits, 17 s), and 24 nodes a piece already match
+    48 to 10^-17.
+    """
+    with mpmath.workdps(30):
+        value = integral_b(10**12, nodes(48, endpoint=HALF))
+        assert abs(value / integral_b_tanh_sinh(10**12, dps=25, endpoint=HALF) - 1) < 1e-13
+        assert abs(integral_b(10**12, nodes(24, endpoint=HALF)) / value - 1) < 1e-17
+        assert value > integral_b(10**12)
+
+
 def test_rho_integrates_to_i() -> None:
     """The integral of rho from 2 to 10^4, by mpmath, is I_{0}(10^4)."""
     with mpmath.workdps(25):
@@ -106,6 +125,8 @@ def test_bad_arguments_are_refused() -> None:
         inert_product(1)
     with pytest.raises(ValueError, match="at least one node"):
         nodes(0)
+    with pytest.raises(ValueError, match="1/3 or 1/2"):
+        nodes(8, endpoint=Fraction(1, 4))
     with pytest.raises(ValueError, match="starts at 2"):
         integral_b(1)
 
