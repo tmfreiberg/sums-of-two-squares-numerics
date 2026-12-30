@@ -25,6 +25,8 @@ Commands
     uv run sots count SPEC OUT [--apply] [--threads N]
     uv run sots verify OUT
     uv run sots crosscheck SPEC [--threads N]
+    uv run sots table NAME RUN [--set "0 1"]... [--x X]...
+                          [--csv FILE] [--tex FILE] [--apply]
 
 Exit status: 0 done, 1 a check failed, 2 could not run.
 
@@ -42,6 +44,23 @@ every n in memory (so x_max is at most 5 * 10^7, about 1 GB), and lists
 every count, class or histogram where the two differ; it writes nothing.
 --threads sets how many threads count (default: every core); the counts
 do not depend on it.
+
+table checks a finished run against its manifest, makes one of the
+paper's tables from its counts and prints it as CSV; with --apply it
+writes it to the CSV and LaTeX files named, replacing them. --set and
+--x choose the sets and the x (powers of ten the run reached); the
+defaults are the paper's. The tables:
+
+    main-terms   B_H(x) against the frozen main term S(H) int_2^x rho^k
+                 and the refined I_H(x), with the two ratios
+
+The files in results/ were made by
+
+    uv run sots table main-terms runs/1e12 --apply \
+        --csv results/main-terms-1e12.csv --tex results/main-terms-1e12.tex
+
+Each file's comment lines name the command, the commit and the checksum
+of the counts it read. A table takes up to a minute.
 
 A spec file:
 
@@ -107,4 +126,5 @@ Layout
     scripts/gate.py       the checks
     tests/                unit/, integration/, e2e/, marked by folder
     runs/                 finished runs: the data files and their manifest
+    results/              the paper's tables, made from runs/ by sots table
     docs/dev/             the developer guide

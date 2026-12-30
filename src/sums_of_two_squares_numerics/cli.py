@@ -12,6 +12,9 @@ Subcommands:
 - ``crosscheck SPEC``: count as the spec says (x_max at most 5 * 10^7) by
   the counter and by the second method of ``crosscheck``, and list every
   difference. It writes nothing.
+- ``table NAME RUN``: make one of the paper's tables from a finished run's
+  counts (the run is verified first) and print it; with ``--apply``, also
+  write it to the CSV and LaTeX files named by ``--csv`` and ``--tex``.
 
 Without a subcommand it prints its help. It stays thin: it parses, calls
 ``runs``, prints, and turns an expected failure into one line and exit
@@ -22,6 +25,8 @@ status 2 (1 when a check finds a problem). The clock and the code's source
 from __future__ import annotations
 
 import argparse
+import dataclasses
+import hashlib
 import os
 import re
 import subprocess
@@ -31,13 +36,14 @@ from collections.abc import Sequence
 from importlib.metadata import version
 from pathlib import Path
 
-from sums_of_two_squares_numerics import crosscheck
+from sums_of_two_squares_numerics import crosscheck, tables
 from sums_of_two_squares_numerics.runs import (
     RunError,
     apply_run,
     describe,
     parse_spec,
     plan_run,
+    replace_file,
     verify_run,
 )
 
@@ -94,11 +100,39 @@ def code_source() -> str:
     return f"{head} plus uncommitted changes" if changed else head
 
 
+def parse_set(text: str) -> tuple[int, ...]:
+    """Read a set H as typed: its elements separated by spaces.
+
+    Args:
+        text: The set, e.g. "0 1 4".
+
+    Returns:
+        Its elements, increasing.
+
+    Raises:
+        argparse.ArgumentTypeError: If an element is not an integer, or H is
+            empty or repeats one.
+
+    Example:
+        >>> parse_set("0 4 1")
+        (0, 1, 4)
+    """
+    try:
+        elements = [int(part) for part in text.split()]
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(
+            f"a set is integers separated by spaces, got {text!r}"
+        ) from error
+    if not elements or len(set(elements)) != len(elements):
+        raise argparse.ArgumentTypeError(f"a set needs distinct elements, got {text!r}")
+    return tuple(sorted(elements))
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser.
 
     Returns:
-        The parser, with the subcommands count, verify and crosscheck.
+        The parser, with the subcommands count, verify, crosscheck and table.
     """
     parser = argparse.ArgumentParser(
         prog=PROG,
@@ -132,6 +166,34 @@ def build_parser() -> argparse.ArgumentParser:
     )
     second.add_argument("spec", help="the spec file (TOML)")
     second.add_argument("--threads", type=int, help="threads for the counter (default: every core)")
+    table = commands.add_parser(
+        "table",
+        help="make a table for the paper from a finished run (prints it; writes with --apply)",
+        description="Verify the run, make the table from its counts and print it as CSV; "
+        "with --apply, write it to the files named by --csv and --tex, replacing them.",
+    )
+    table.add_argument("name", choices=sorted(tables.TABLES), help="the table")
+    table.add_argument("run", help="a finished run directory")
+    table.add_argument("--csv", help="the CSV file to write")
+    table.add_argument("--tex", help="the LaTeX file to write")
+    table.add_argument(
+        "--set",
+        dest="sets",
+        type=parse_set,
+        action="append",
+        help='a set H, its elements in quotes, e.g. "0 1 4"; repeat for several '
+        "(default: the paper's sets)",
+    )
+    table.add_argument(
+        "--x",
+        type=int,
+        action="append",
+        help="an x, a power of ten and a checkpoint of the run; repeat for several "
+        "(default: 10^9, 10^10, 10^11, 10^12)",
+    )
+    table.add_argument(
+        "--apply", action="store_true", help="write the named files; without it, nothing is written"
+    )
     return parser
 
 
@@ -221,6 +283,74 @@ def crosscheck_command(spec: str, threads: int | None = None) -> int:
     return 0
 
 
+def table_command(
+    name: str,
+    run: str,
+    csv_out: str | None,
+    tex_out: str | None,
+    apply: bool,
+    xs: Sequence[int] | None = None,
+    sets: Sequence[tuple[int, ...]] | None = None,
+) -> int:
+    """Make a table from a finished run, print it, and write it if asked.
+
+    Args:
+        name: The table, a key of ``tables.TABLES``.
+        run: The run directory, as typed.
+        csv_out: The CSV file to write, as typed, or None.
+        tex_out: The LaTeX file to write, as typed, or None.
+        apply: Whether to write.
+        xs: The x; the paper's if None.
+        sets: The sets H; the table's own if None.
+
+    Returns:
+        0 done, 1 the run fails verification, 2 could not run.
+    """
+    if apply and not (csv_out or tex_out):
+        print(f"{PROG} table: --apply needs --csv or --tex", file=sys.stderr)
+        return 2
+    directory = as_path(run)
+    problems = verify_run(directory)
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    if problems:
+        print(f"{PROG} table: {run} fails verification; no table made", file=sys.stderr)
+        return 1
+    build, headings = tables.TABLES[name]
+    counts_file = directory / "counts.csv"
+    try:
+        made = build(
+            tables.read_counts(counts_file),
+            sets=sets or tables.MAIN_TERM_SETS,
+            xs=xs or tables.PAPER_XS,
+        )
+    except (OSError, ValueError) as error:
+        print(f"{PROG} table: {error}", file=sys.stderr)
+        return 2
+    digest = hashlib.sha256(counts_file.read_bytes()).hexdigest()
+    made = dataclasses.replace(
+        made,
+        notes=(
+            *made.notes,
+            f"made by {PROG} {version(DIST)}, source {code_source()}: {PROG} table {name} {run}",
+            f"from {run}/counts.csv, sha256 {digest}",
+        ),
+    )
+    print(made.csv_text(), end="")
+    if not apply:
+        print("Dry run: nothing written. Run again with --apply and --csv or --tex to write.")
+        return 0
+    try:
+        for target, text in ((csv_out, made.csv_text()), (tex_out, made.latex_text(headings))):
+            if target:
+                replace_file(as_path(target), text)
+                print(f"Wrote {target}")
+    except OSError as error:
+        print(f"{PROG} table: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the command.
 
@@ -240,5 +370,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return verify_command(args.out)
     if args.command == "crosscheck":
         return crosscheck_command(args.spec, args.threads)
+    if args.command == "table":
+        return table_command(args.name, args.run, args.csv, args.tex, args.apply, args.x, args.sets)
     parser.print_help(sys.stdout)
     return 0

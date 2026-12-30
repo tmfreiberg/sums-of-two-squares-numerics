@@ -108,3 +108,18 @@ def test_bad_arguments_are_refused() -> None:
         nodes(0)
     with pytest.raises(ValueError, match="starts at 2"):
         integral_b(1)
+
+
+@pytest.mark.parametrize("k", [2, 3])
+def test_the_integral_of_rho_power_matches_a_quadrature_in_t(k: int) -> None:
+    """int_2^x rho^k on the u grid against mpmath's quadrature in log t of rho(t)^k, to 10^-13."""
+    from sums_of_two_squares_numerics.integrals import integral_rho_power, rho
+
+    with mpmath.workdps(20):
+        direct = mpmath.quad(
+            lambda s: rho(mpmath.exp(s)) ** k * mpmath.exp(s),
+            [mpmath.log(2), 3, 8, mpmath.log(10**6)],
+        )
+    assert abs(integral_rho_power(k, [1e6])[0] / float(direct) - 1) < 1e-13
+    with pytest.raises(ValueError, match="at least 1"):
+        integral_rho_power(0, [1e6])

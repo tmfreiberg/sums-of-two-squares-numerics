@@ -69,3 +69,60 @@ def test_a_bad_spec_gives_one_line_and_exit_status_2(tmp_path: Path) -> None:
     result = command("count", str(spec), str(tmp_path / "run"))
     assert result.returncode == 2
     assert result.stderr.strip() == f"sots count: {spec}: unknown keys in the spec: colour"
+
+
+TABLE_SPEC = """
+x_max = 1000
+sets = [[0], [0, 1], [0, 2], [0, 5], [0, 13], [0, 1, 2], [0, 1, 4], [0, 3, 4]]
+"""
+
+
+def test_table_prints_and_with_apply_writes_the_named_files(tmp_path: Path) -> None:
+    """A dry run prints the table and writes nothing; --apply writes the CSV and the LaTeX."""
+    spec = tmp_path / "spec.toml"
+    spec.write_text(TABLE_SPEC, encoding="utf-8", newline="\n")
+    out = tmp_path / "run"
+    assert command("count", str(spec), str(out), "--apply").returncode == 0
+    csv_file, tex_file = tmp_path / "t.csv", tmp_path / "t.tex"
+    args = [
+        "table",
+        "main-terms",
+        str(out),
+        "--x",
+        "100",
+        "--x",
+        "1000",
+        "--set",
+        "0",
+        "--set",
+        "1 0",
+    ]
+    dry = command(*args, "--csv", str(csv_file), "--tex", str(tex_file))
+    assert dry.returncode == 0, dry.stderr
+    assert "{0 1},1e3," in dry.stdout
+    assert "Dry run: nothing written" in dry.stdout
+    assert not csv_file.exists()
+    real = command(*args, "--csv", str(csv_file), "--tex", str(tex_file), "--apply")
+    assert real.returncode == 0, real.stderr
+    assert csv_file.read_text(encoding="utf-8").count("\n{0 1},") == 2
+    assert "$\\{0, 1\\}$ & $10^{3}$" in tex_file.read_text(encoding="utf-8")
+
+
+def test_table_refuses_a_run_that_fails_verification_or_lacks_an_x(tmp_path: Path) -> None:
+    """An edited run exits 1; an x the run never reached exits 2; --apply alone exits 2."""
+    spec = tmp_path / "spec.toml"
+    spec.write_text(TABLE_SPEC, encoding="utf-8", newline="\n")
+    out = tmp_path / "run"
+    assert command("count", str(spec), str(out), "--apply").returncode == 0
+    assert command("table", "main-terms", str(out), "--set", "0 0").returncode == 2
+    missing = command("table", "main-terms", str(out), "--set", "0")
+    assert missing.returncode == 2
+    assert "at x = 1000000000" in missing.stderr
+    assert command("table", "main-terms", str(out), "--apply").returncode == 2
+    counts = out / "counts.csv"
+    counts.write_text(
+        counts.read_text(encoding="utf-8") + "1,0,1\n", encoding="utf-8", newline="\n"
+    )
+    edited = command("table", "main-terms", str(out), "--x", "1000")
+    assert edited.returncode == 1
+    assert "fails verification" in edited.stderr

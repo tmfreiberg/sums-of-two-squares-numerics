@@ -300,11 +300,28 @@ def integral_h(h_set: Sequence[int], xs: Sequence[float], n: int = DEFAULT_NODES
         tests check that more nodes change none).
     """
     hs = tuple(h_set)
+    u = np.array([float(a) for a in nodes(n).u])
+    return _tensor_integral(series_grid(hs, u), len(hs), xs, n)
+
+
+def _tensor_integral(
+    series: npt.NDArray[np.float64] | float, k: int, xs: Sequence[float], n: int
+) -> list[float]:
+    """Return the integral over [0, 1/3]^k of series prod (1 - u_j) g(u_j) times the t integral.
+
+    Args:
+        series: The values of S(H; u) on the grid, or a constant.
+        k: The number of axes.
+        xs: The values of x, each at least 2.
+        n: Nodes along each axis.
+
+    Returns:
+        One value per x.
+    """
     grid = nodes(n)
     u = np.array([float(a) for a in grid.u])
     w = np.array([float(b) for b in grid.weights]) * (1 - u)
-    k = len(hs)
-    weight = series_grid(hs, u)
+    weight = np.broadcast_to(np.asarray(series, dtype=np.float64), (n,) * k)
     sigma = np.zeros((n,) * k)
     for j in range(k):
         shape = [1] * k
@@ -312,6 +329,35 @@ def integral_h(h_set: Sequence[int], xs: Sequence[float], n: int = DEFAULT_NODES
         weight = weight * w.reshape(shape)
         sigma = sigma + u.reshape(shape)
     return [float(np.sum(weight * _t_integral(sigma, float(x)))) for x in xs]
+
+
+def integral_rho_power(k: int, xs: Sequence[float], n: int = DEFAULT_NODES) -> list[float]:
+    """Return the integral of rho(t)^k from 2 to x at each x.
+
+    rho(t)^k is the integral over [0, 1/3]^k of prod (1 - u_j) g(u_j)
+    t^(-sum u), so the t integral is I_H(x) with S(H; u) replaced by 1: the
+    same grid, and S(H) times it is the frozen conjecture's main term.
+
+    Args:
+        k: The power, at least 1.
+        xs: The values of x, each at least 2.
+        n: Nodes along each axis.
+
+    Returns:
+        The integrals, in double precision.
+
+    Raises:
+        ValueError: If k is below 1.
+
+    Example:
+        >>> a, = integral_rho_power(1, [1e9])
+        >>> b = float(integral_b(1e9))
+        >>> abs(a / b - 1) < 1e-14
+        True
+    """
+    if k < 1:
+        raise ValueError(f"k must be at least 1, got {k}")
+    return _tensor_integral(1.0, k, xs, n)
 
 
 def predicted_ratio(
