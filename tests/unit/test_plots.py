@@ -27,6 +27,7 @@ from sums_of_two_squares_numerics.tables import (
     pairs_root_x,
     pairs_squarefree,
     residuals,
+    single_families,
     two_adic_cap,
 )
 
@@ -199,3 +200,17 @@ def test_the_squarefree_and_family_tables_from_invented_counts() -> None:
     assert float(row[5]) == pytest.approx(int(row[3]) - float(row[4]), abs=0.1)
     with pytest.raises(ValueError, match="not in B"):
         pair_families(counts, [(0, 3)], [x])
+
+
+def test_the_single_families_table_splits_b_minus_i_exactly() -> None:
+    """Family excess + rest excess = whole excess; the family is isqrt(x // c); only {0}."""
+    x = 10**6
+    counts = {(x, "0"): 200000}
+    table = single_families(counts, [(0,)], [x])
+    assert [row[0] for row in table.rows] == ["1", "2", "9", "49"]
+    for row in table.rows:
+        assert int(row[2]) == math.isqrt(x // int(row[0]))
+        assert float(row[4]) + float(row[5]) == pytest.approx(float(row[6]), abs=2e-5)
+        assert float(row[7]) + float(row[8]) == pytest.approx(1.0)
+    with pytest.raises(ValueError, match="only"):
+        single_families(counts, [(0, 1)], [x])

@@ -147,6 +147,7 @@ is the density of I_H, the grid's weights times t^(-sigma)
 (_weight_and_sigma, shared with the tensor integral); summed directly
 to a = 2000, then as an integral in closed form plus the
 trapezoidal end terms, 1e-9 against summing every a.
+single-families: the same split for {0}, c = 1, 2, 9, 49.
 
 plots: matplotlib's Figure object, never pyplot, so no global state and
 no display. _small_multiples draws one panel per set, axes shared, the

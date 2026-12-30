@@ -26,6 +26,7 @@ same with rho_{1/2} for {0} and the pairs {0, h}, h <= 100, at the paper's
 x, and times sqrt(h), with whether h is in B. pairs-squarefree: the same
 times sqrt(c(h)), c(h) the squarefree part of h. pair-families: for h in
 B, the n = c a^2 <= x (all in B_H) against the model's count of them.
+single-families: the same for k = 1, c = 1, 2, 9, 49, with the rest of B.
 
 pairs, pairs-summary, split-pairs, reflection: the second-order
 constants against ratios of counts. With R_h = B_{0,h}/B_{0,1} and
@@ -1312,6 +1313,84 @@ def pair_families(
     )
 
 
+SINGLE_FAMILIES: tuple[int, ...] = (1, 2, 9, 49)
+PAPER_BIAS = 0.786
+
+
+def single_families(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = ((0,),),
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return the n = c a^2 in B against the model, and the rest of B, for k = 1.
+
+    For each c in SINGLE_FAMILIES (each in B, so every c a^2 is in B):
+    the family's size isqrt(x // c), the model's count of it (the sum of
+    rho_{1/2}(c a^2), integrals.family_expectation), and per sqrt(x) the
+    family's excess, the excess of the rest of B, (B - family) - (I_{0} -
+    model), and the whole B - I_{0}. Beside them the paper repo's
+    heuristic PAPER_BIAS (log x)^(-3/4) and 1 minus it: a constant given
+    by the paper repo, not computed here.
+
+    Args:
+        counts: As read_counts returns.
+        sets: Only {0}.
+        xs: The x, checkpoints of the run.
+
+    Returns:
+        One row per c and x.
+
+    Raises:
+        ValueError: If a set other than {0} is given; from ``count_of`` if
+            the run lacks a count.
+    """
+    if list(sets) != [(0,)]:
+        raise ValueError(f"this table is for {{0}} only, got {list(sets)}")
+    whole = integral_h((0,), [float(x) for x in xs], n=HALF_NODES, endpoint=HALF)
+    rows = []
+    for c in SINGLE_FAMILIES:
+        expected = family_expectation((0,), c, list(xs), n=HALF_NODES, endpoint=HALF)
+        for x, model, value in zip(xs, expected, whole, strict=True):
+            size = math.isqrt(x // c)
+            count = count_of(counts, (0,), x)
+            root = math.sqrt(x)
+            bias = PAPER_BIAS * math.log(x) ** -0.75
+            rows.append(
+                (
+                    str(c),
+                    power_of_ten(x),
+                    str(size),
+                    f"{model:.1f}",
+                    f"{(size - model) / root:.5f}",
+                    f"{((count - size) - (value - model)) / root:.5f}",
+                    f"{(count - value) / root:.5f}",
+                    f"{bias:.5f}",
+                    f"{1 - bias:.5f}",
+                )
+            )
+    return Table(
+        title="k = 1: the n = c a^2 against the model, and the rest of B, rho_{1/2}",
+        header=(
+            "c",
+            "x",
+            "family",
+            "model",
+            "family excess/sqrt(x)",
+            "rest excess/sqrt(x)",
+            "whole excess/sqrt(x)",
+            "0.786 (log x)^(-3/4)",
+            "1 - that",
+        ),
+        rows=tuple(rows),
+        notes=(
+            "family: the n = c a^2 <= x, all in B; model: the sum of rho_{1/2}(c a^2) over them",
+            "rest: (B - family) - (I_{0} - model); whole: B - I_{0}, I_{0} with rho_{1/2}",
+            "0.786 (log x)^(-3/4): the paper repo's heuristic, given, not computed here",
+            "9 a^2 and 49 a^2 are squares, so subsets of the family c = 1; nothing fitted",
+        ),
+    )
+
+
 ENDPOINT_LATEX = (
     "$H$",
     "$x$",
@@ -1389,6 +1468,18 @@ FAMILY_LATEX = (
     "ratio",
 )
 
+SINGLE_FAMILY_LATEX = (
+    "$c$",
+    "$x$",
+    "family",
+    "model",
+    "family",
+    "rest",
+    "$B - I_{0}$",
+    "$0.786 (\\log x)^{-3/4}$",
+    "$1 - $ that",
+)
+
 RESIDUALS_LATEX = ("$H$", "$x$", "$B_H(x)$", "$I_H(x)$", "$B_H/I_H$", "$(B_H - I_H)/\\sqrt{I_H}$")
 
 PAIRS_LATEX = (
@@ -1451,6 +1542,7 @@ TABLES = {
     "pairs-root-x": (pairs_root_x, PAIRS_ROOT_X_LATEX),
     "pairs-squarefree": (pairs_squarefree, SQUAREFREE_LATEX),
     "pair-families": (pair_families, FAMILY_LATEX),
+    "single-families": (single_families, SINGLE_FAMILY_LATEX),
 }
 DEFAULT_SETS = {
     "main-terms": MAIN_TERM_SETS,
@@ -1467,4 +1559,5 @@ DEFAULT_SETS = {
     "pairs-root-x": PAIR_SETS,
     "pairs-squarefree": PAIR_SETS,
     "pair-families": FAMILY_SETS,
+    "single-families": ((0,),),
 }
