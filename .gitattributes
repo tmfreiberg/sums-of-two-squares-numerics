@@ -1,2 +1,5 @@
 # LF everywhere: git normalises line endings, core.autocrlf stays false.
 * text=auto eol=lf
+# Figures are binary: never normalise their bytes.
+*.pdf binary
+*.png binary
