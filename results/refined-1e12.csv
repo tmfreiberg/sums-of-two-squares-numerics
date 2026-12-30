@@ -1,0 +1,16 @@
+# The refined conjecture against the data: B_H / (x S(H) d(x)^k), predicted, seen
+# first order: 1 + D_H/log x; second order: 1 + D_H/log x + E_H/(log x)^2; D, E exact
+# integral: I_H(x)/(x S(H) (I_0(x)/x)^k); observed: B_H(x)/(x S(H) (B(x)/x)^k)
+# count/integral: B_H(x)/I_H(x); integrals to about 1e-13 relative; nothing fitted
+# counts: n from 1 to x, 0 in B, from the run's counts.csv
+# made by sots 0.1.0, source b365a7a05e0bd4f79d3ff9f049b3e2bdca145b67: sots table refined runs/1e12
+# from runs/1e12/counts.csv, sha256 9876c363a1dafce6be10410df436cb2ce3359a2861429b5a67370f205bb580ea
+set,x,first order,second order,integral,observed,count/integral
+{0 1},1e9,1.007570,1.008707,1.009007,1.009211,1.001036
+{0 1},1e10,1.006813,1.007734,1.007964,1.008066,1.000464
+{0 1},1e11,1.006194,1.006954,1.007131,1.007165,1.000193
+{0 1},1e12,1.005678,1.006317,1.006454,1.006467,1.000084
+{0 1 2},1e9,1.076507,1.089288,1.092897,1.094150,1.002401
+{0 1 2},1e10,1.068856,1.079209,1.081953,1.082423,1.000981
+{0 1 2},1e11,1.062597,1.071153,1.073246,1.073405,1.000388
+{0 1 2},1e12,1.057380,1.064570,1.066183,1.066267,1.000185
