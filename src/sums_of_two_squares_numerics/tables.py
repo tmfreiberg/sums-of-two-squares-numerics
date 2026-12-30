@@ -761,6 +761,14 @@ class Residuals:
             (b - i) / math.sqrt(i) for b, i in zip(self.counts, self.integrals, strict=True)
         )
 
+    def relative(self) -> tuple[float, ...]:
+        """Return B_H(x)/I_H(x) - 1 at each x.
+
+        Returns:
+            The relative excess of the count over the integral.
+        """
+        return tuple(b / i - 1 for b, i in zip(self.counts, self.integrals, strict=True))
+
 
 def residuals_of(counts: Counts, h_set: tuple[int, ...], start: int = RESIDUALS_FROM) -> Residuals:
     """Return B_H and I_H at every checkpoint of the run from start up.

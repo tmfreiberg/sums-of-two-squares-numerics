@@ -27,7 +27,7 @@ Commands
     uv run sots crosscheck SPEC [--threads N]
     uv run sots table NAME RUN [--set "0 1"]... [--x X]...
                           [--csv FILE] [--tex FILE] [--apply]
-    uv run sots plot residuals RUN [FILE...] [--set "0 1"]... [--apply]
+    uv run sots plot NAME RUN [FILE...] [--set "0 1"]... [--apply]
 
 Exit status: 0 done, 1 a check failed, 2 could not run.
 
@@ -71,8 +71,10 @@ the defaults are the paper's. The tables:
 plot draws a figure from a finished run (checked against its manifest
 first), prints what it shows, and with --apply saves it to each FILE
 named, .pdf or .png. residuals: (B_H - I_H)/sqrt(I_H) against x, one
-panel per set. How a figure was made is in the file's metadata (the
-PDF's Subject, the PNG's Description), not on the image.
+panel per set; ratios: B_H/I_H - 1 against x, the same panels, on a log
+scale when every value is positive. How a figure was made is in the
+file's metadata (the PDF's Subject, the PNG's Description), not on the
+image.
 
 The files in results/ were made by
 
@@ -86,6 +88,8 @@ to results/NAME-1e12.csv and .tex; residuals to its CSV only; and
 
     uv run sots plot residuals runs/1e12 --apply \
         results/residuals-1e12.pdf results/residuals-1e12.png
+    uv run sots plot ratios runs/1e12 --apply \
+        results/ratios-1e12.pdf results/ratios-1e12.png
 
 Each file's comment lines name the command, the commit and the checksum
 of the counts it read. A table takes up to two minutes (the pair tables

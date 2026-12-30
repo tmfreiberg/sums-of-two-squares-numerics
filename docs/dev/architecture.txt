@@ -123,7 +123,9 @@ residuals: B_H and I_H at every checkpoint from 10^3 up (Residuals,
 residuals_of), shared with plots.
 
 plots: matplotlib's Figure object, never pyplot, so no global state and
-no display. residual_figure draws one panel per set, axes shared; save
+no display. _small_multiples draws one panel per set, axes shared, the
+y axis logarithmic when every value is positive; residual_figure and
+ratio_figure (B_H/I_H - 1) pass it what to draw, FIGURES names them; save
 writes PDF (no dates, so a figure saves the same twice) or PNG, with how
 it was made in the metadata. The cli's plot command verifies the run,
 prints a line per set, and with --apply saves each file named.

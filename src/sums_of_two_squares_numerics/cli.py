@@ -15,9 +15,9 @@ Subcommands:
 - ``table NAME RUN``: make one of the paper's tables from a finished run's
   counts (the run is verified first) and print it; with ``--apply``, also
   write it to the CSV and LaTeX files named by ``--csv`` and ``--tex``.
-- ``plot residuals RUN FILE...``: draw the residual plots from a finished
-  run's counts (verified first); with ``--apply``, save them to each FILE
-  named (.pdf or .png).
+- ``plot NAME RUN FILE...``: draw a figure (residuals, or ratios: B_H/I_H
+  - 1) from a finished run's counts (verified first); with ``--apply``,
+  save it to each FILE named (.pdf or .png).
 
 Without a subcommand it prints its help. It stays thin: it parses, calls
 ``runs``, prints, and turns an expected failure into one line and exit
@@ -204,7 +204,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Verify the run and draw the figure from its counts; with --apply, "
         "save it to each file named (.pdf or .png), replacing it.",
     )
-    figure.add_argument("name", choices=["residuals"], help="the figure")
+    figure.add_argument("name", choices=sorted(plots.FIGURES), help="the figure")
     figure.add_argument("run", help="a finished run directory")
     figure.add_argument("files", nargs="*", help="the files to save: .pdf or .png")
     figure.add_argument(
@@ -410,7 +410,7 @@ def plot_command(
     """Draw a figure from a finished run, say what it holds, and save it if asked.
 
     Args:
-        name: The figure; only "residuals" so far.
+        name: The figure, a key of ``plots.FIGURES``.
         run: The run directory, as typed.
         files: The files to save, as typed.
         apply: Whether to save.
@@ -419,7 +419,6 @@ def plot_command(
     Returns:
         0 done, 1 the run fails verification, 2 could not run.
     """
-    del name
     if apply and not files:
         print(f"{PROG} plot: --apply needs a file to save", file=sys.stderr)
         return 2
@@ -441,16 +440,17 @@ def plot_command(
         print(
             f"{{{set_name(item.h_set)}}}: {len(values)} checkpoints from {item.xs[0]} "
             f"to {item.xs[-1]}; residual at the last {values[-1]:.2f}, "
-            f"range {min(values):.2f} to {max(values):.2f}"
+            f"range {min(values):.2f} to {max(values):.2f}; "
+            f"B_H/I_H - 1 at the last {item.relative()[-1]:.3e}"
         )
     if not apply:
         print("Dry run: nothing written. Run again with --apply and the files to save.")
         return 0
     provenance = (
-        f"made by {PROG} {version(DIST)}, source {code_source()}: {PROG} plot residuals {run}; "
+        f"made by {PROG} {version(DIST)}, source {code_source()}: {PROG} plot {name} {run}; "
         f"from {run}/counts.csv, sha256 {digest}"
     )
-    figure = plots.residual_figure(data)
+    figure = plots.FIGURES[name](data)
     try:
         for target in files:
             plots.save(figure, as_path(target), provenance)

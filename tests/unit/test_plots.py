@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from sums_of_two_squares_numerics.integrals import integral_h
-from sums_of_two_squares_numerics.plots import residual_figure, save
+from sums_of_two_squares_numerics.plots import FIGURES, ratio_figure, residual_figure, save
 from sums_of_two_squares_numerics.tables import Residuals, checkpoints, residuals
 
 ONE = Residuals((0, 1), (1000, 10000, 100000), (121, 1110, 9900), (121.0, 1100.0, 10000.0))
@@ -63,3 +63,23 @@ def test_the_residuals_table_from_counts_equal_to_the_integrals() -> None:
     for row, value in zip(table.rows, values, strict=True):
         assert abs(float(row[5])) <= 0.5 / math.sqrt(value) + 1e-4
         assert abs(float(row[4]) - 1) <= 0.5 / value + 1e-8
+
+
+def test_relative_excess_is_count_over_integral_less_one() -> None:
+    """B/I - 1: 0, 10/1100, -0.01."""
+    got = ONE.relative()
+    assert got[0] == 0
+    assert got[1] == pytest.approx(10 / 1100)
+    assert got[2] == pytest.approx(-0.01)
+
+
+def test_the_ratio_figure_is_log_log_when_every_value_is_positive() -> None:
+    """All positive: both axes logarithmic; one value not positive: y linear, with 0 marked."""
+    positive = Residuals((0,), (1000, 10000), (130, 1110), (121.0, 1100.0))
+    panel = ratio_figure([positive]).axes[0]
+    assert (panel.get_xscale(), panel.get_yscale()) == ("log", "log")
+    assert not panel.lines[:-1]
+    panel = ratio_figure([ONE]).axes[0]
+    assert panel.get_yscale() == "linear"
+    assert len(panel.lines) == 2
+    assert set(FIGURES) == {"residuals", "ratios"}
