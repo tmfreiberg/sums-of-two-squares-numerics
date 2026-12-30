@@ -315,9 +315,16 @@ def integral_h(h_set: Sequence[int], xs: Sequence[float], n: int = DEFAULT_NODES
 
 
 def predicted_ratio(
-    h_set: Sequence[int], xs: Sequence[float], n: int = DEFAULT_NODES
+    h_set: Sequence[int],
+    xs: Sequence[float],
+    n: int = DEFAULT_NODES,
+    counts: Sequence[int] | None = None,
 ) -> list[float]:
-    """Return I_H(x) / (x S(H) (I_{0}(x)/x)^k) at each x: the paper's predicted ratio.
+    """Return I_H(x) / (x S(H) d(x)^k) at each x: the paper's predicted ratio.
+
+    The density d(x) is I_{0}(x)/x, the version the paper's columns use, or,
+    given the counts, B(x)/x, the version its caption names (the owner
+    chooses; both are computed until then).
 
     Raises ValueError, from ``integral_h``, if H is not valid.
 
@@ -325,16 +332,26 @@ def predicted_ratio(
         h_set: The set H, increasing.
         xs: The values of x, each above 2.
         n: Nodes along each axis.
+        counts: B(x) at each x, for the second version.
 
     Returns:
-        The ratios; they tend to 1 like 1 + D_H/log x + E_H/(log x)^2.
+        The ratios; in the first version they tend to 1 like 1 + D_H/log x
+        + E_H/(log x)^2.
+
+    Raises:
+        ValueError: If the counts are not one per x.
     """
+    if counts is not None and len(counts) != len(xs):
+        raise ValueError(f"need one count per x: {len(counts)} counts, {len(xs)} x")
     k = len(h_set)
     s = float(singular_series(list(h_set)))
     values = integral_h(h_set, xs, n)
     out = []
-    for x, value in zip(xs, values, strict=True):
-        with mp.workdps(30):
-            density = float(integral_b(x) / x)
+    for i, (x, value) in enumerate(zip(xs, values, strict=True)):
+        if counts is None:
+            with mp.workdps(30):
+                density = float(integral_b(x) / x)
+        else:
+            density = counts[i] / float(x)
         out.append(value / (float(x) * s * density**k))
     return out
