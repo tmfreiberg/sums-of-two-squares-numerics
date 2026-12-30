@@ -19,6 +19,10 @@ endpoint, endpoint-share: the same with rho_{1/2} (the u integral over
 at the paper's x, (I_H[rho_{1/2}] - I_H[rho_{1/3}]) / (B_H - I_H[rho_{1/3}]),
 the share of the excess over the integral that the endpoint accounts for.
 
+two-adic-cap: I_H with rho_{1/2} when the 2-adic valuations in S(H; u)
+are capped at 20 and 30, against the exact I_H (no cap). excess-root-x:
+(B_H - I_H)/sqrt(x) at every checkpoint from 10^6.
+
 pairs, pairs-summary, split-pairs, reflection: the second-order
 constants against ratios of counts. With R_h = B_{0,h}/B_{0,1} and
 sigma(h) = S({0,h})/S({0,1}), the model gives
@@ -978,6 +982,114 @@ def endpoint_share(
     )
 
 
+TWO_ADIC_SETS: tuple[tuple[int, ...], ...] = ((0, 1, 4), (0, 3, 4))
+TWO_ADIC_CAPS: tuple[int, ...] = (20, 30)
+ROOT_X_SETS: tuple[tuple[int, ...], ...] = ((0, 1, 4), (0, 3, 4), (0, 1))
+ROOT_X_FROM = 10**6
+
+
+def two_adic_cap(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = TWO_ADIC_SETS,
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return I_H with rho_{1/2} when the 2-adic valuations in S(H; u) are capped, against exact.
+
+    I_H is exact in every 2-adic valuation: the final balls sum the tail
+    over v >= m in closed form. A cap at c leaves out every n with
+    nu_2(n + h) > c for some h; the table shows what that costs, at each
+    cap in TWO_ADIC_CAPS.
+
+    Args:
+        counts: As read_counts returns.
+        sets: The sets H.
+        xs: The x, checkpoints of the run.
+
+    Returns:
+        One row per H and x.
+
+    Raises ValueError, from ``count_of``, if the run lacks a count.
+    """
+    rows = []
+    floats = [float(x) for x in xs]
+    for h_set in sets:
+        exact = integral_h(h_set, floats, n=HALF_NODES, endpoint=HALF)
+        capped = [
+            integral_h(h_set, floats, n=HALF_NODES, endpoint=HALF, two_adic_cap=cap)
+            for cap in TWO_ADIC_CAPS
+        ]
+        for i, x in enumerate(xs):
+            count = count_of(counts, h_set, x)
+            row = ["{" + set_name(h_set) + "}", power_of_ten(x), str(count), f"{exact[i]:.1f}"]
+            for values in capped:
+                row.append(f"{values[i]:.1f}")
+                row.append(f"{values[i] / exact[i] - 1:.3e}")
+            row.append(f"{(count - exact[i]) / math.sqrt(exact[i]):.4f}")
+            row.extend(f"{(count - v[i]) / math.sqrt(v[i]):.4f}" for v in capped)
+            rows.append(tuple(row))
+    caps = [str(c) for c in TWO_ADIC_CAPS]
+    header = ["set", "x", "count", "integral exact"]
+    for c in caps:
+        header += [f"integral cap {c}", f"change cap {c}"]
+    header += ["residual exact"] + [f"residual cap {c}" for c in caps]
+    return Table(
+        title="I_H with rho_{1/2}: the 2-adic valuations capped, against all of them",
+        header=tuple(header),
+        rows=tuple(rows),
+        notes=(
+            "exact: every 2-adic valuation, as I_H is always computed (the tail summed in"
+            " closed form)",
+            "cap c: n with nu_2(n + h) > c for some h left out of S_2(H; u); change: I_cap/I - 1",
+            "residual: (B_H - I_H)/sqrt(I_H); other primes as always; nothing fitted",
+        ),
+    )
+
+
+def excess_over_root_x(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = ROOT_X_SETS,
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return (B_H - I_H)/sqrt(x) with rho_{1/3} and rho_{1/2}, at every checkpoint from 10^6.
+
+    Args:
+        counts: As read_counts returns.
+        sets: The sets H.
+        xs: Ignored: every checkpoint from ROOT_X_FROM up is used.
+
+    Returns:
+        One row per H and checkpoint.
+
+    Raises ValueError, from ``residuals_of``, if the run has no count of a
+    set from 10^6 up.
+    """
+    del xs
+    rows = []
+    for h_set in sets:
+        third = residuals_of(counts, h_set, ROOT_X_FROM)
+        half = residuals_of(counts, h_set, ROOT_X_FROM, endpoint=HALF)
+        for i, x in enumerate(third.xs):
+            root = math.sqrt(x)
+            rows.append(
+                (
+                    "{" + set_name(h_set) + "}",
+                    power_of_ten(x),
+                    str(third.counts[i]),
+                    f"{(third.counts[i] - third.integrals[i]) / root:.5f}",
+                    f"{(half.counts[i] - half.integrals[i]) / root:.5f}",
+                )
+            )
+    return Table(
+        title="(B_H(x) - I_H(x))/sqrt(x), with rho_{1/3} and with rho_{1/2}",
+        header=("set", "x", "count", "excess/sqrt(x) 1/3", "excess/sqrt(x) 1/2"),
+        rows=tuple(rows),
+        notes=(
+            "every checkpoint from 10^6; I_H with the u integral over [0, 1/3]^k and [0, 1/2]^k",
+            "nothing fitted",
+        ),
+    )
+
+
 ENDPOINT_LATEX = (
     "$H$",
     "$x$",
@@ -997,6 +1109,27 @@ SHARE_LATEX = (
     "$I_H[\\rho_{1/2}] - I_H[\\rho_{1/3}]$",
     "share",
     "residual, $\\rho_{1/2}$",
+)
+
+TWO_ADIC_LATEX = (
+    "$H$",
+    "$x$",
+    "$B_H(x)$",
+    "$I_H$",
+    "$I_H$, cap 20",
+    "change",
+    "$I_H$, cap 30",
+    "change",
+    "residual",
+    "residual, cap 20",
+    "residual, cap 30",
+)
+ROOT_X_LATEX = (
+    "$H$",
+    "$x$",
+    "$B_H(x)$",
+    "$(B_H - I_H[\\rho_{1/3}])/\\sqrt{x}$",
+    "$(B_H - I_H[\\rho_{1/2}])/\\sqrt{x}$",
 )
 
 RESIDUALS_LATEX = ("$H$", "$x$", "$B_H(x)$", "$I_H(x)$", "$B_H/I_H$", "$(B_H - I_H)/\\sqrt{I_H}$")
@@ -1056,6 +1189,8 @@ TABLES = {
     "residuals": (residuals, RESIDUALS_LATEX),
     "endpoint": (endpoint, ENDPOINT_LATEX),
     "endpoint-share": (endpoint_share, SHARE_LATEX),
+    "two-adic-cap": (two_adic_cap, TWO_ADIC_LATEX),
+    "excess-root-x": (excess_over_root_x, ROOT_X_LATEX),
 }
 DEFAULT_SETS = {
     "main-terms": MAIN_TERM_SETS,
@@ -1067,4 +1202,6 @@ DEFAULT_SETS = {
     "residuals": MAIN_TERM_SETS,
     "endpoint": MAIN_TERM_SETS,
     "endpoint-share": MAIN_TERM_SETS,
+    "two-adic-cap": TWO_ADIC_SETS,
+    "excess-root-x": ROOT_X_SETS,
 }

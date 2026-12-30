@@ -245,20 +245,24 @@ def _r(p: int, u: Floats) -> Floats:
     return np.power(float(p), e * (u - 1))
 
 
-def _ball_weight(p: int, m: int, u: Floats) -> Floats:
+def _ball_weight(p: int, m: int, u: Floats, cap: int | None = None) -> Floats:
     """Return the integral of w_p(y; u) over p^m Z_p at each u.
 
     Args:
         p: A prime.
         m: The depth, at least 0.
         u: The tilts.
+        cap: At p = 2 only: keep the y with valuation at most cap, so the
+            geometric sum over v >= m stops at cap; None for all of them.
 
     Returns:
         The same closed forms as ``series._ball_weight``.
     """
     q = np.power(float(p), u - 1)
     result: Floats
-    if p == 2:
+    if p == 2 and cap is not None:
+        result = _c(p, u) / 4 * (q**m - q ** max(m, cap + 1)) / (1 - q)
+    elif p == 2:
         result = _c(p, u) / 4 * q**m / (1 - q)
     elif p % 4 == 1:
         result = _c(p, u) * (1 - 1 / p) * q**m / (1 - q)
@@ -268,13 +272,15 @@ def _ball_weight(p: int, m: int, u: Floats) -> Floats:
     return np.asarray(result, dtype=np.float64)
 
 
-def _exceptional_factor(hs: tuple[int, ...], p: int, u: Floats) -> Floats:
+def _exceptional_factor(hs: tuple[int, ...], p: int, u: Floats, cap: int | None = None) -> Floats:
     """Return S_p(H; u) on the tensor grid u^k, from the final balls.
 
     Args:
         hs: The set H, increasing.
         p: A prime.
         u: The nodes along each axis.
+        cap: At p = 2: leave out every y with nu_2(y + h) above cap for
+            some h; None (the default, and exact) for none left out.
 
     Returns:
         An array with one axis per element of H.
@@ -282,9 +288,15 @@ def _exceptional_factor(hs: tuple[int, ...], p: int, u: Floats) -> Floats:
     k = len(hs)
     total = np.zeros((u.size,) * k)
     for m, parts in final_balls(hs, p):
+        if p == 2 and cap is not None and any(v > cap for _, v in parts):
+            continue
         term: Floats | float = 1.0 if any(undecided for undecided, _ in parts) else float(p) ** -m
         for j, (undecided, v) in enumerate(parts):
-            factor = _ball_weight(p, m, u) if undecided else _c(p, u) * np.power(float(p), u * v)
+            factor = (
+                _ball_weight(p, m, u, cap if p == 2 else None)
+                if undecided
+                else _c(p, u) * np.power(float(p), u * v)
+            )
             term = term * _along(factor, j, k)
         total = total + term
     return total
@@ -297,6 +309,7 @@ def series_grid(
     cutoff: int = DEFAULT_CUTOFF,
     weight: int = DEFAULT_WEIGHT,
     tail: bool = True,
+    two_adic_cap: int | None = None,
 ) -> Floats:
     """Return S(H; u) at every point of the tensor grid u^k.
 
@@ -309,12 +322,15 @@ def series_grid(
         tail: False to leave out the primes above P altogether, as the
             paper repo's old script did (with P = 10^5); only for
             measuring what that cost.
+        two_adic_cap: None (exact: every 2-adic valuation, the geometric
+            tail summed in closed form) or a cap above which valuations
+            at 2 are left out; only for measuring what a cap would cost.
 
     Returns:
         An array with one axis per element of H, in the order of H.
 
     Raises:
-        ValueError: If H is not increasing, a node is outside [0, 1/3], or
+        ValueError: If H is not increasing, a node is outside [0, 1/2), or
             P is below the largest difference.
     """
     hs = tuple(h_set)
@@ -329,7 +345,7 @@ def series_grid(
     log_value = np.zeros((u.size,) * k)
     for p in primes_up_to(cutoff):
         if p in exceptional:
-            log_value = log_value + np.log(_exceptional_factor(hs, p, u))
+            log_value = log_value + np.log(_exceptional_factor(hs, p, u, two_adic_cap))
             continue
         r = _r(p, u)
         log_c = np.log(_c(p, u))

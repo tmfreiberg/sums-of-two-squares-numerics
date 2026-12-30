@@ -133,6 +133,11 @@ residuals: B_H and I_H at every checkpoint from 10^3 up (Residuals,
 residuals_of), shared with plots; Residuals carries its endpoint.
 endpoint, endpoint-share: the same with rho_{1/2} beside rho_{1/3}, and
 the share of B_H - I_H[rho_{1/3}] that I_H[rho_{1/2}] - I_H[rho_{1/3}] is.
+two-adic-cap: I_H with S_2(H; u) cut at a 2-adic valuation (tilted's
+two_adic_cap: the open ball's geometric sum stops at the cap, and balls
+with a decided valuation above it go), against the exact I_H, which
+sums every valuation; only for measuring what a cap costs.
+excess-root-x: (B_H - I_H)/sqrt(x) from 10^6 with each rho.
 
 plots: matplotlib's Figure object, never pyplot, so no global state and
 no display. _small_multiples draws one panel per set, axes shared, the

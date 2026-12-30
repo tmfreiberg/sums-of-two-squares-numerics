@@ -191,3 +191,15 @@ def test_the_old_cutoff_moves_the_ratio_in_the_seventh_digit() -> None:
     exact = np.sum(weights * series_grid((0, 1), u))
     cut = np.sum(weights * series_grid((0, 1), u, cutoff=10**5, tail=False))
     assert 4e-7 < cut / exact - 1 < 7e-7
+
+
+def test_a_two_adic_cap_drops_the_tail_of_the_geometric_sum() -> None:
+    """For {0,3,4} the one open ball (h = 3 from depth 2) loses q^(cap - 1), q = 2^(u - 1)."""
+    u = np.array([0.0, 0.3, 0.49])
+    exact = series_grid((0, 3, 4), u)
+    for cap in (5, 20):
+        ratio = series_grid((0, 3, 4), u, two_adic_cap=cap) / exact
+        want = 1 - np.power(2.0, (u - 1) * (cap - 1))
+        assert np.allclose(ratio, want[None, :, None], rtol=1e-13, atol=0)
+    assert np.allclose(series_grid((0, 1, 4), u, two_adic_cap=200), series_grid((0, 1, 4), u))
+    assert np.all(series_grid((0, 1, 4), u, two_adic_cap=2) < series_grid((0, 1, 4), u))

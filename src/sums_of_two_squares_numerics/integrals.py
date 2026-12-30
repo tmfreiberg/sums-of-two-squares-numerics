@@ -333,6 +333,7 @@ def integral_h(
     xs: Sequence[float],
     n: int = DEFAULT_NODES,
     endpoint: Fraction = THIRD,
+    two_adic_cap: int | None = None,
 ) -> list[float]:
     """Return I_H(x) at each x, by a tensor Gauss--Legendre rule in v = sqrt(u).
 
@@ -350,6 +351,8 @@ def integral_h(
         n: Nodes along each axis (per piece, for the endpoint 1/2).
         endpoint: 1/3, the paper's rho, or 1/2, rho_{1/2}: the u integral
             over [0, endpoint]^k.
+        two_adic_cap: None (exact) or a cap on the 2-adic valuations kept
+            in S(H; u), as ``tilted.series_grid`` takes it.
 
     Returns:
         I_H(x) for each x, in double precision (8 digits are claimed; the
@@ -357,7 +360,8 @@ def integral_h(
     """
     hs = tuple(h_set)
     u = np.array([float(a) for a in nodes(n, endpoint=endpoint).u])
-    return _tensor_integral(series_grid(hs, u), len(hs), xs, n, endpoint)
+    grid = series_grid(hs, u, two_adic_cap=two_adic_cap)
+    return _tensor_integral(grid, len(hs), xs, n, endpoint)
 
 
 def _tensor_integral(

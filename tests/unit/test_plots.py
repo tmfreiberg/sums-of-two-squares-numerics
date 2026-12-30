@@ -22,7 +22,9 @@ from sums_of_two_squares_numerics.tables import (
     checkpoints,
     endpoint,
     endpoint_share,
+    excess_over_root_x,
     residuals,
+    two_adic_cap,
 )
 
 ONE = Residuals((0, 1), (1000, 10000, 100000), (121, 1110, 9900), (121.0, 1100.0, 10000.0))
@@ -132,3 +134,16 @@ def test_the_endpoint_tables_from_counts_equal_to_the_rho_one_half_integrals() -
         excess = float(row[3])
         assert abs(float(row[5]) - 1) <= (0.5 + 0.1) / excess + 1e-4
         assert abs(float(row[6])) <= 0.5 / math.sqrt(value) + 1e-4
+
+
+def test_the_cap_and_root_x_tables_from_invented_counts() -> None:
+    """Rows per set and x; cap columns below the exact I_H; B - I over sqrt(x) as written."""
+    xs = [10**6, 10**7]
+    counts = {(x, "0 1"): 1000 * i + 500 for i, x in enumerate(xs)}
+    table = two_adic_cap(counts, [(0, 1)], xs)
+    assert [row[:2] for row in table.rows] == [("{0 1}", "1e6"), ("{0 1}", "1e7")]
+    for row in table.rows:
+        assert float(row[5]) < float(row[7]) < 0
+    root = excess_over_root_x(counts, [(0, 1)])
+    half = integral_h((0, 1), [1e6], n=HALF_NODES, endpoint=HALF)[0]
+    assert float(root.rows[0][4]) == pytest.approx((500 - half) / 1000, abs=1e-5)
