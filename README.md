@@ -61,6 +61,20 @@ The counter needs about 3 seconds per 10^8 on one core for the 167 sets
 of this example (measured once, on one machine).
 
 
+Data
+----
+
+runs/1e12 is that spec with x_max = 10^12: counts.csv, classes.csv and
+histograms.csv at 109 checkpoints, with spec.toml and MANIFEST.sha256
+(check it with sots verify runs/1e12). It took 4 h 6 min on 6 threads.
+B(x) is one less than DDNS2022 Table 2 at 10^9 to 10^12, and N(10^12;
+5, 0) one less than its Table 3, as they count n = 0; the other classes
+agree exactly. Of its Table 4, the rows a = 1 agree exactly; the rows a
+= 0 print 3906419030 for h = 1 and 4062607000 for h = 5, where this run
+gives 3906418942 and 4062607214 (one less for n = 0 would be 3906419029
+and 4062606999).
+
+
 Checks
 ------
 
@@ -84,4 +98,5 @@ Layout
     src/sums_of_two_squares_numerics/    the package
     scripts/gate.py       the checks
     tests/                unit/, integration/, e2e/, marked by folder
+    runs/                 finished runs: the data files and their manifest
     docs/dev/             the developer guide
