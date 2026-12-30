@@ -29,6 +29,7 @@ of t and the pole of zeta would magnify the loss.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from fractions import Fraction
@@ -383,6 +384,26 @@ def _tensor_integral(
     Returns:
         One value per x.
     """
+    weight, sigma = _weight_and_sigma(series, k, n, endpoint)
+    return [float(np.sum(weight * _t_integral(sigma, float(x)))) for x in xs]
+
+
+def _weight_and_sigma(
+    series: npt.NDArray[np.float64] | float, k: int, n: int, endpoint: Fraction
+) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+    """Return the weights S(H; u) prod (1 - u_j) g(u_j) dw and the sums of u, on the grid.
+
+    The density of I_H at t is then the sum of weight * t^(-sigma).
+
+    Args:
+        series: The values of S(H; u) on the grid, or a constant.
+        k: The number of axes.
+        n: Nodes along each axis.
+        endpoint: 1/3 or 1/2, as ``nodes`` takes it.
+
+    Returns:
+        The weights and the sums of tilts, both with one axis per element.
+    """
     grid = nodes(n, endpoint=endpoint)
     u = np.array([float(a) for a in grid.u])
     w = np.array([float(b) for b in grid.weights]) * (1 - u)
@@ -394,7 +415,70 @@ def _tensor_integral(
         shape[j] = size
         weight = weight * w.reshape(shape)
         sigma = sigma + u.reshape(shape)
-    return [float(np.sum(weight * _t_integral(sigma, float(x)))) for x in xs]
+    return np.asarray(weight, dtype=np.float64), sigma
+
+
+FAMILY_DIRECT = 2000
+
+
+def family_expectation(
+    h_set: Sequence[int],
+    c: int,
+    xs: Sequence[int],
+    n: int = DEFAULT_NODES,
+    endpoint: Fraction = THIRD,
+) -> list[float]:
+    """Return the sum over a = 1 .. isqrt(x // c) of rho_H(c a^2), the density of I_H.
+
+    That is the model's count of H among the n = c a^2 up to x.
+
+    rho_H(t), the density of I_H, is the sum over the grid of weight *
+    t^(-sigma). The first FAMILY_DIRECT terms are summed one by one; the
+    rest as the integral of rho_H(c a^2) over a, in closed form on the
+    grid, plus the trapezoidal end terms (f(A) - f(A0))/2. The next correction,
+    (f'(A) - f'(A0))/12, is below f(A0)/(6 A0) and is left out.
+
+    Args:
+        h_set: The set H.
+        c: The multiplier, at least 1.
+        xs: The x, each at least c.
+        n: Nodes along each axis.
+        endpoint: 1/3 or 1/2.
+
+    Returns:
+        One value per x.
+
+    Raises:
+        ValueError: If c is below 1 or an x below c.
+    """
+    if c < 1 or any(x < c for x in xs):
+        raise ValueError(f"need c >= 1 and every x >= c, got c = {c}, x = {list(xs)}")
+    hs = tuple(h_set)
+    u = np.array([float(a) for a in nodes(n, endpoint=endpoint).u])
+    weight, sigma = _weight_and_sigma(series_grid(hs, u), len(hs), n, endpoint)
+    weight, sigma = weight.ravel(), sigma.ravel()
+
+    def density(a: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+        logs = np.log(c * a * a)
+        return np.asarray(np.exp(-np.outer(logs, sigma)) @ weight, dtype=np.float64)
+
+    out = []
+    for x in xs:
+        top = math.isqrt(x // c)
+        direct = min(top, FAMILY_DIRECT)
+        total = float(np.sum(density(np.arange(1, direct + 1, dtype=np.float64))))
+        if top > direct:
+            b = 1 - 2 * sigma
+            log_top, log_low = math.log(top), math.log(direct)
+            small = np.abs(b) < 1e-12
+            safe = np.where(small, 1.0, b)
+            part = (np.expm1(safe * log_top) - np.expm1(safe * log_low)) / safe
+            part = np.where(small, log_top - log_low, part)
+            total += float(np.sum(weight * np.power(float(c), -sigma) * part))
+            ends = density(np.array([float(top), float(direct)]))
+            total += float(ends[0] - ends[1]) / 2
+        out.append(total)
+    return out
 
 
 def integral_rho_power(k: int, xs: Sequence[float], n: int = DEFAULT_NODES) -> list[float]:

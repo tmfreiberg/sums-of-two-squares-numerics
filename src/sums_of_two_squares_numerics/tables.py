@@ -23,7 +23,9 @@ two-adic-cap: I_H with rho_{1/2} when the 2-adic valuations in S(H; u)
 are capped at 20 and 30, against the exact I_H (no cap). excess-root-x:
 (B_H - I_H)/sqrt(x) at every checkpoint from 10^6. pairs-root-x: the
 same with rho_{1/2} for {0} and the pairs {0, h}, h <= 100, at the paper's
-x, and times sqrt(h), with whether h is in B.
+x, and times sqrt(h), with whether h is in B. pairs-squarefree: the same
+times sqrt(c(h)), c(h) the squarefree part of h. pair-families: for h in
+B, the n = c a^2 <= x (all in B_H) against the model's count of them.
 
 pairs, pairs-summary, split-pairs, reflection: the second-order
 constants against ratios of counts. With R_h = B_{0,h}/B_{0,1} and
@@ -50,10 +52,12 @@ from pathlib import Path
 
 from mpmath import mp
 
+from sums_of_two_squares_numerics.arith import squarefree_part
 from sums_of_two_squares_numerics.integrals import (
     DEFAULT_NODES,
     HALF,
     THIRD,
+    family_expectation,
     integral_b,
     integral_h,
     integral_rho_power,
@@ -1170,6 +1174,144 @@ def pairs_root_x(
     )
 
 
+FAMILY_SETS: tuple[tuple[int, ...], ...] = ((0, 1), (0, 2), (0, 5), (0, 10), (0, 13))
+
+
+def pairs_squarefree(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = PAIR_SETS,
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return (B_H - I_H)/sqrt(x) with rho_{1/2} for each pair {0, h}, and times sqrt(c(h)).
+
+    c(h) is the squarefree part of h, h = c m^2. If h is in B, so is c,
+    and every n = c a^2 has n and n + h = c (a^2 + m^2) in B: a family of
+    about sqrt(x/c) pairs, whose size depends on c alone. Times sqrt(c),
+    the excess is in units of that family's size.
+
+    Args:
+        counts: As read_counts returns.
+        sets: The pairs {0, h}.
+        xs: The x, checkpoints of the run.
+
+    Returns:
+        One row per pair and x.
+
+    Raises ValueError, from ``_pair_sets``, if a set is not {0, h}, and
+    from ``count_of`` if the run lacks a count.
+    """
+    floats = [float(x) for x in xs]
+    rows = []
+    for h in _pair_sets(sets):
+        values = integral_h((0, h), floats, n=HALF_NODES, endpoint=HALF)
+        c = squarefree_part(h)
+        member = is_in_b(h)
+        for x, value in zip(xs, values, strict=True):
+            excess = (count_of(counts, (0, h), x) - value) / math.sqrt(x)
+            noise = math.sqrt(value / x)
+            rows.append(
+                (
+                    str(h),
+                    str(c),
+                    "yes" if member else "no",
+                    power_of_ten(x),
+                    f"{excess:.5f}",
+                    f"{excess * math.sqrt(c):.5f}" if member else "",
+                    f"{noise * math.sqrt(c):.5f}" if member else "",
+                    f"{noise:.5f}",
+                )
+            )
+    return Table(
+        title="(B_H - I_H)/sqrt(x) with rho_{1/2} for the pairs, against the squarefree part of h",
+        header=(
+            "h",
+            "c(h)",
+            "h in B",
+            "x",
+            "excess/sqrt(x)",
+            "times sqrt(c)",
+            "noise times sqrt(c)",
+            "noise",
+        ),
+        rows=tuple(rows),
+        notes=(
+            "c(h): squarefree, h = c m^2; times sqrt(c): the excess per sqrt(x/c), h in B only",
+            "noise: sqrt(I_H/x), the Poisson scale of excess/sqrt(x); nothing fitted",
+        ),
+    )
+
+
+def pair_families(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = FAMILY_SETS,
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return the family n = c a^2 of each pair {0, h}, h in B, against the model's count of it.
+
+    Every n = c a^2 <= x, c = c(h), has n and n + h in B; there are
+    isqrt(x // c) of them. The model (I_H with rho_{1/2}) counts sum
+    rho_H(c a^2) of them (integrals.family_expectation). Their excess is
+    set beside the whole excess B_H - I_H.
+
+    Args:
+        counts: As read_counts returns.
+        sets: Pairs {0, h} with h in B.
+        xs: The x, checkpoints of the run.
+
+    Returns:
+        One row per pair and x.
+
+    Raises:
+        ValueError: If h is not in B (it has no such family); from
+            ``_pair_sets`` if a set is not {0, h}.
+    """
+    rows = []
+    for h in _pair_sets(sets):
+        if not is_in_b(h):
+            raise ValueError(f"h = {h} is not in B: no family n = c a^2")
+        c = squarefree_part(h)
+        expected = family_expectation((0, h), c, list(xs), n=HALF_NODES, endpoint=HALF)
+        values = integral_h((0, h), [float(x) for x in xs], n=HALF_NODES, endpoint=HALF)
+        for x, model, value in zip(xs, expected, values, strict=True):
+            size = math.isqrt(x // c)
+            family = size - model
+            whole = count_of(counts, (0, h), x) - value
+            rows.append(
+                (
+                    str(h),
+                    str(c),
+                    power_of_ten(x),
+                    str(size),
+                    f"{model:.1f}",
+                    f"{family:.1f}",
+                    f"{family / math.sqrt(x / c):.5f}",
+                    f"{whole:.1f}",
+                    f"{whole / family:.4f}",
+                )
+            )
+    return Table(
+        title="The family n = c a^2 of each pair {0, h} against the whole excess, rho_{1/2}",
+        header=(
+            "h",
+            "c(h)",
+            "x",
+            "family",
+            "model",
+            "family excess",
+            "per sqrt(x/c)",
+            "whole excess",
+            "whole/family",
+        ),
+        rows=tuple(rows),
+        notes=(
+            "family: the n = c a^2 <= x, all in B_H; model: the sum of rho_H(c a^2) over them",
+            "family excess: family - model; whole excess: B_H - I_H",
+            "model summed directly to a = 2000, then by an integral and the trapezoidal"
+            " end terms (1e-9 relative against a direct sum); nothing fitted",
+        ),
+    )
+
+
 ENDPOINT_LATEX = (
     "$H$",
     "$x$",
@@ -1223,6 +1365,28 @@ PAIRS_ROOT_X_LATEX = (
     "$(B_H - I_H)/\\sqrt{x}$",
     "$\\times \\sqrt{h}$",
     "$\\sqrt{I_H/x}$",
+)
+
+SQUAREFREE_LATEX = (
+    "$h$",
+    "$c(h)$",
+    "$h \\in \\mathbb{B}$",
+    "$x$",
+    "$(B_H - I_H)/\\sqrt{x}$",
+    "$\\times \\sqrt{c}$",
+    "noise $\\times \\sqrt{c}$",
+    "noise",
+)
+FAMILY_LATEX = (
+    "$h$",
+    "$c(h)$",
+    "$x$",
+    "family",
+    "model",
+    "family excess",
+    "per $\\sqrt{x/c}$",
+    "$B_H - I_H$",
+    "ratio",
 )
 
 RESIDUALS_LATEX = ("$H$", "$x$", "$B_H(x)$", "$I_H(x)$", "$B_H/I_H$", "$(B_H - I_H)/\\sqrt{I_H}$")
@@ -1285,6 +1449,8 @@ TABLES = {
     "two-adic-cap": (two_adic_cap, TWO_ADIC_LATEX),
     "excess-root-x": (excess_over_root_x, ROOT_X_LATEX),
     "pairs-root-x": (pairs_root_x, PAIRS_ROOT_X_LATEX),
+    "pairs-squarefree": (pairs_squarefree, SQUAREFREE_LATEX),
+    "pair-families": (pair_families, FAMILY_LATEX),
 }
 DEFAULT_SETS = {
     "main-terms": MAIN_TERM_SETS,
@@ -1299,4 +1465,6 @@ DEFAULT_SETS = {
     "two-adic-cap": TWO_ADIC_SETS,
     "excess-root-x": ROOT_X_SETS,
     "pairs-root-x": PAIR_SETS,
+    "pairs-squarefree": PAIR_SETS,
+    "pair-families": FAMILY_SETS,
 }

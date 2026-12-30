@@ -144,3 +144,29 @@ def test_the_integral_of_rho_power_matches_a_quadrature_in_t(k: int) -> None:
     assert abs(integral_rho_power(k, [1e6])[0] / float(direct) - 1) < 1e-13
     with pytest.raises(ValueError, match="at least 1"):
         integral_rho_power(0, [1e6])
+
+
+def test_the_family_expectation_matches_a_direct_sum() -> None:
+    """Direct up to a = 2000, an integral beyond: against summing every a, to 1e-8."""
+    import math
+
+    import numpy as np
+
+    from sums_of_two_squares_numerics import integrals
+    from sums_of_two_squares_numerics.tilted import series_grid
+
+    x, c = 10**9, 5
+    top = math.isqrt(x // c)
+    u = np.array([float(a) for a in nodes(16, endpoint=HALF).u])
+    weight, sigma = integrals._weight_and_sigma(series_grid((0, 5), u), 2, 16, HALF)
+    a = np.arange(1, top + 1, dtype=np.float64)
+    direct = float(np.sum(np.exp(-np.outer(np.log(c * a * a), sigma.ravel())) @ weight.ravel()))
+    fast = integrals.family_expectation((0, 5), c, [x], n=16, endpoint=HALF)[0]
+    assert top > integrals.FAMILY_DIRECT
+    assert abs(fast / direct - 1) < 1e-8
+    small = integrals.family_expectation((0, 5), c, [500], n=16, endpoint=HALF)[0]
+    assert small == pytest.approx(
+        float(np.sum(np.exp(-np.outer(np.log(c * a[:10] ** 2), sigma.ravel())) @ weight.ravel()))
+    )
+    with pytest.raises(ValueError, match="c >= 1"):
+        integrals.family_expectation((0, 5), 0, [x])

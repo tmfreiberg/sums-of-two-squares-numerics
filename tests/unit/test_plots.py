@@ -23,7 +23,9 @@ from sums_of_two_squares_numerics.tables import (
     endpoint,
     endpoint_share,
     excess_over_root_x,
+    pair_families,
     pairs_root_x,
+    pairs_squarefree,
     residuals,
     two_adic_cap,
 )
@@ -169,3 +171,31 @@ def test_the_pairs_root_x_table_from_invented_counts() -> None:
     assert table.rows[0][8] == ""
     with pytest.raises(ValueError, match="pairs"):
         pairs_root_x(counts, [(0, 1, 2)], [x])
+
+
+def test_every_n_equal_to_c_a_squared_is_a_pair_when_h_is_in_b() -> None:
+    """For h in B, h = c m^2: n = c a^2 and n + h are in B for every a (checked to a = 300)."""
+    from sums_of_two_squares_numerics.arith import squarefree_part
+    from sums_of_two_squares_numerics.reference import is_in_b
+
+    for h in [h for h in range(1, 101) if is_in_b(h)]:
+        c = squarefree_part(h)
+        assert all(is_in_b(c * a * a) and is_in_b(c * a * a + h) for a in range(1, 301))
+
+
+def test_the_squarefree_and_family_tables_from_invented_counts() -> None:
+    """c(h) and the products for h in B only; the family is isqrt(x // c); h not in B refused."""
+    x = 10**6
+    counts = {(x, "0 3"): 15000, (x, "0 8"): 9000}
+    table = pairs_squarefree(counts, [(0, 3), (0, 8)], [x])
+    three, eight = table.rows
+    assert three[:3] == ("3", "3", "no")
+    assert three[5] == ""
+    assert eight[:3] == ("8", "2", "yes")
+    assert float(eight[5]) == pytest.approx(float(eight[4]) * math.sqrt(2), abs=1e-4)
+    families = pair_families(counts, [(0, 8)], [x])
+    row = families.rows[0]
+    assert row[:4] == ("8", "2", "1e6", str(math.isqrt(x // 2)))
+    assert float(row[5]) == pytest.approx(int(row[3]) - float(row[4]), abs=0.1)
+    with pytest.raises(ValueError, match="not in B"):
+        pair_families(counts, [(0, 3)], [x])

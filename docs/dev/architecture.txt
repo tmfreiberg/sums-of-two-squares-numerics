@@ -140,6 +140,13 @@ sums every valuation; only for measuring what a cap costs.
 excess-root-x: (B_H - I_H)/sqrt(x) from 10^6 with each rho.
 pairs-root-x: the same with rho_{1/2} for {0} and the pairs {0, h},
 h <= 100, with the noise scale sqrt(I_H/x).
+pairs-squarefree: that times sqrt(c(h)) (arith.squarefree_part).
+pair-families: for h in B, the n = c a^2 <= x (each a pair) against
+integrals.family_expectation, the sum of rho_H(c a^2) over them: rho_H
+is the density of I_H, the grid's weights times t^(-sigma)
+(_weight_and_sigma, shared with the tensor integral); summed directly
+to a = 2000, then as an integral in closed form plus the
+trapezoidal end terms, 1e-9 against summing every a.
 
 plots: matplotlib's Figure object, never pyplot, so no global state and
 no display. _small_multiples draws one panel per set, axes shared, the

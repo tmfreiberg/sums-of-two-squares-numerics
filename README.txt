@@ -82,6 +82,11 @@ the defaults are the paper's. The tables:
                  pairs {0, h}, h <= 100, at the paper's x; times sqrt(h);
                  whether h is in B, and is m^2 or 2m^2; the noise
                  scale sqrt(I_H/x)
+    pairs-squarefree  the same times sqrt(c(h)), c(h) the squarefree
+                 part of h (h = c m^2), for h in B
+    pair-families  for h = 1, 2, 5, 10, 13: the n = c(h) a^2 <= x, all
+                 in B_{0,h}, against the model's count of them and the
+                 whole excess B_H - I_H
 
 plot draws a figure from a finished run (checked against its manifest
 first), prints what it shows, and with --apply saves it to each FILE
@@ -102,7 +107,8 @@ The files in results/ were made by
 
 and the same for pairs, pairs-summary, split-pairs and reflection, each
 to results/NAME-1e12.csv and .tex (also endpoint-share, two-adic-cap,
-excess-root-x and pairs-root-x); residuals and endpoint to their CSV only; and
+excess-root-x, pairs-root-x, pairs-squarefree and
+pair-families); residuals and endpoint to their CSV only; and
 
     uv run sots plot residuals runs/1e12 --apply \
         results/residuals-1e12.pdf results/residuals-1e12.png

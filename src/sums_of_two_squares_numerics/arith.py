@@ -127,3 +127,28 @@ def chi4(n: int) -> int:
         [-1, 0, 1, 0, -1, 0, 1]
     """
     return (0, 1, 0, -1)[n % 4]
+
+
+def squarefree_part(n: int) -> int:
+    """Return the squarefree c with n = c m^2: the product of the primes to an odd power in n.
+
+    Args:
+        n: A positive integer.
+
+    Returns:
+        c.
+
+    Raises:
+        ValueError: If n is below 1.
+
+    Example:
+        >>> [squarefree_part(n) for n in (1, 2, 8, 12, 50, 72, 90)]
+        [1, 2, 2, 3, 2, 2, 10]
+    """
+    if n < 1:
+        raise ValueError(f"n must be positive, got {n}")
+    c = 1
+    for p, e in factorize(n).items():
+        if e % 2:
+            c *= p
+    return c
