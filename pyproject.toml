@@ -13,6 +13,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Tristan Freiberg" }]
 # What the code imports, never a freeze; lower bounds only.
 dependencies = [
+    "mpmath>=1.3",
     "numba>=0.68",
     "numpy>=2.0",
 ]
@@ -59,6 +60,11 @@ files = ["src", "tests", "scripts"]
 [[tool.mypy.overrides]]
 # numba ships no type information; counter.py wraps its decorator in a typed one.
 module = ["numba", "numba.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# mpmath ships no type information; series.py calls its numbers Real.
+module = ["mpmath", "mpmath.*"]
 ignore_missing_imports = true
 
 # ------------------------------------------------------------ pydoclint
