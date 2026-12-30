@@ -48,16 +48,21 @@ do not depend on it.
 table checks a finished run against its manifest, makes one of the
 paper's tables from its counts and prints it as CSV; with --apply it
 writes it to the CSV and LaTeX files named, replacing them. --set and
---x choose the sets and the x (powers of ten the run reached); the
-defaults are the paper's. The tables:
+--x choose the sets and the x (checkpoints j * 10^m the run reached);
+the defaults are the paper's. The tables:
 
     main-terms   B_H(x) against the frozen main term S(H) int_2^x rho^k
                  and the refined I_H(x), with the two ratios
+    refined      the predicted ratio to first and second order in
+                 1/log x (exact D_H, E_H), by the integral, the observed
+                 ratio, and B_H/I_H; for {0,1} and {0,1,2}
 
 The files in results/ were made by
 
     uv run sots table main-terms runs/1e12 --apply \
         --csv results/main-terms-1e12.csv --tex results/main-terms-1e12.tex
+    uv run sots table refined runs/1e12 --apply \
+        --csv results/refined-1e12.csv --tex results/refined-1e12.tex
 
 Each file's comment lines name the command, the commit and the checksum
 of the counts it read. A table takes up to a minute.

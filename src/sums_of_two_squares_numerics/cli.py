@@ -188,7 +188,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--x",
         type=int,
         action="append",
-        help="an x, a power of ten and a checkpoint of the run; repeat for several "
+        help="an x, a checkpoint of the run (j * 10^m); repeat for several "
         "(default: 10^9, 10^10, 10^11, 10^12)",
     )
     table.add_argument(
@@ -321,7 +321,7 @@ def table_command(
     try:
         made = build(
             tables.read_counts(counts_file),
-            sets=sets or tables.MAIN_TERM_SETS,
+            sets=sets or tables.DEFAULT_SETS[name],
             xs=xs or tables.PAPER_XS,
         )
     except (OSError, ValueError) as error:

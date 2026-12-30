@@ -6,18 +6,25 @@ integrals and series of this package; nothing is fitted.
 
 main-terms: B_H(x) against the frozen main term S(H) int_2^x rho^k and the
 refined one I_H(x), for the sets and x of the paper's numerical section.
+
+refined: the paper's table of the refined conjecture against the data,
+with the expansion to first and second order in 1/log x, the integral,
+the observed ratio and B_H/I_H.
 """
 
 from __future__ import annotations
 
 import csv
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from sums_of_two_squares_numerics.integrals import integral_h, integral_rho_power
+from mpmath import mp
+
+from sums_of_two_squares_numerics.integrals import integral_b, integral_h, integral_rho_power
 from sums_of_two_squares_numerics.runs import set_name
-from sums_of_two_squares_numerics.series import singular_series
+from sums_of_two_squares_numerics.series import correction_terms, singular_series
 
 Counts = dict[tuple[int, str], int]
 
@@ -31,6 +38,7 @@ MAIN_TERM_SETS: tuple[tuple[int, ...], ...] = (
     (0, 1, 4),
     (0, 3, 4),
 )
+REFINED_SETS: tuple[tuple[int, ...], ...] = ((0, 1), (0, 1, 2))
 PAPER_XS: tuple[int, ...] = (10**9, 10**10, 10**11, 10**12)
 DIGITS = 6
 
@@ -130,7 +138,7 @@ class Table:
 
 
 def _latex_cell(cell: str) -> str:
-    r"""Return a CSV cell as LaTeX: a set as $\{0, 1\}$, a power of ten as $10^{9}$.
+    r"""Return a CSV cell as LaTeX: a set as $\{0, 1\}$, 9e9 as $9 \cdot 10^{9}$.
 
     Args:
         cell: The cell as the CSV holds it.
@@ -140,27 +148,28 @@ def _latex_cell(cell: str) -> str:
     """
     if cell.startswith("{"):
         return "$\\{" + ", ".join(cell.strip("{}").split()) + "\\}$"
-    if cell.startswith("1e"):
-        return f"$10^{{{int(cell[2:])}}}$"
+    if len(cell) > 2 and cell[0].isdigit() and cell[1] == "e":
+        power = f"10^{{{int(cell[2:])}}}"
+        return f"${power}$" if cell[0] == "1" else f"${cell[0]} \\cdot {power}$"
     return cell
 
 
 def power_of_ten(x: int) -> str:
-    """Return x, a power of ten, as 1e<k>.
+    """Return x = j * 10^m, j from 1 to 9, as je<m>: the run's checkpoints.
 
     Args:
-        x: A power of ten.
+        x: A number j * 10^m.
 
     Returns:
-        The text.
+        The text, e.g. 1e9 or 9e9.
 
     Raises:
-        ValueError: If x is not a power of ten.
+        ValueError: If x is not of that form.
     """
     text = str(x)
-    if text.rstrip("0") != "1":
-        raise ValueError(f"x must be a power of ten, got {x}")
-    return f"1e{len(text) - 1}"
+    if x < 1 or text[1:].strip("0"):
+        raise ValueError(f"x must be j * 10^m with j from 1 to 9, got {x}")
+    return f"{text[0]}e{len(text) - 1}"
 
 
 def main_terms(
@@ -177,14 +186,14 @@ def main_terms(
     Args:
         counts: As read_counts returns.
         sets: The sets H.
-        xs: The x, powers of ten and checkpoints of the run.
+        xs: The x, checkpoints of the run (j * 10^m).
 
     Returns:
         One row per H and x: H, x, B_H(x), the two main terms and the two
         ratios.
 
     Raises ValueError, from ``count_of`` or ``power_of_ten``, if the run
-    lacks a count or an x is not a power of ten.
+    lacks a count or an x is not a checkpoint j * 10^m.
     """
     rows = []
     for h_set in sets:
@@ -227,4 +236,85 @@ MAIN_TERMS_LATEX = (
     "$B_H/I_H$",
 )
 
-TABLES = {"main-terms": (main_terms, MAIN_TERMS_LATEX)}
+
+def refined(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = REFINED_SETS,
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return the paper's table of the refined conjecture against the data.
+
+    With L = log x and k = |H|, the columns are: the expansion to first
+    order, 1 + D_H/L, and to second, 1 + D_H/L + E_H/L^2 (D_H and E_H from
+    the exact derivatives of log S(H; u), not differences); the integral,
+    I_H(x) / (x S(H) (I_{0}(x)/x)^k); the observed ratio, B_H(x) / (x S(H)
+    (B(x)/x)^k); and B_H(x)/I_H(x). As the paper's caption says, the
+    predicted ratio divides by the model's I_{0}(x), the observed one by
+    the exact B(x).
+
+    Args:
+        counts: As read_counts returns; must hold B(x), the set {0}.
+        sets: The sets H, each of two or more elements.
+        xs: The x, checkpoints of the run (j * 10^m).
+
+    Returns:
+        One row per H and x.
+
+    Raises ValueError, from ``count_of`` or ``power_of_ten``, if the run
+    lacks a count or an x is not a checkpoint j * 10^m.
+    """
+    rows = []
+    for h_set in sets:
+        k = len(h_set)
+        s = float(singular_series(list(h_set)))
+        d, e = (float(value) for value in correction_terms(h_set))
+        values = integral_h(h_set, [float(x) for x in xs])
+        for x, i_h in zip(xs, values, strict=True):
+            log_x = math.log(x)
+            with mp.workdps(30):
+                model = float(integral_b(x))
+            b = count_of(counts, (0,), x)
+            b_h = count_of(counts, h_set, x)
+            cells = (
+                1 + d / log_x,
+                1 + d / log_x + e / log_x**2,
+                i_h / (x * s * (model / x) ** k),
+                b_h / (x * s * (b / x) ** k),
+                b_h / i_h,
+            )
+            rows.append(
+                ("{" + set_name(h_set) + "}", power_of_ten(x), *(f"{c:.{DIGITS}f}" for c in cells))
+            )
+    return Table(
+        title="The refined conjecture against the data: B_H / (x S(H) d(x)^k), predicted, seen",
+        header=(
+            "set",
+            "x",
+            "first order",
+            "second order",
+            "integral",
+            "observed",
+            "count/integral",
+        ),
+        rows=tuple(rows),
+        notes=(
+            "first order: 1 + D_H/log x; second order: 1 + D_H/log x + E_H/(log x)^2; D, E exact",
+            "integral: I_H(x)/(x S(H) (I_0(x)/x)^k); observed: B_H(x)/(x S(H) (B(x)/x)^k)",
+            "count/integral: B_H(x)/I_H(x); integrals to about 1e-13 relative; nothing fitted",
+            "counts: n from 1 to x, 0 in B, from the run's counts.csv",
+        ),
+    )
+
+
+REFINED_LATEX = (
+    "$H$",
+    "$x$",
+    "$1 + D_H/L$",
+    "$1 + D_H/L + E_H/L^2$",
+    "integral",
+    "observed",
+    "$B_H/I_H$",
+)
+
+TABLES = {"main-terms": (main_terms, MAIN_TERMS_LATEX), "refined": (refined, REFINED_LATEX)}
+DEFAULT_SETS = {"main-terms": MAIN_TERM_SETS, "refined": REFINED_SETS}
