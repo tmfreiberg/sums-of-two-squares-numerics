@@ -1,0 +1,18 @@
+% RMS over the pairs {0, h} of (R_h/sigma(h) - 1) log x and of its misses
+% R_h = B_{0,h}/B_{0,1}; sigma(h) = S({0,h})/S({0,1}); L = log x; D, E exact
+% dD = D_{0,h} - D_{0,1}; dE = E_{0,h} - E_{0,1}
+% integral: the same quantity with I_H(x) for B_H(x), to all orders; nothing fitted
+% noise: L^power sqrt(1/B_{0,h} + 1/B_{0,1}), the Poisson scale, counts taken as independent
+% RMS over the 100 pairs given, {0, 1} included (it contributes 0)
+% made by sots 0.1.0, source 933b6b9c9d03b51745e0876529a28e224a0cbec8: sots table pairs-summary runs/1e12
+% from runs/1e12/counts.csv, sha256 9876c363a1dafce6be10410df436cb2ce3359a2861429b5a67370f205bb580ea
+\begin{tabular}{lrrrrrrrrrr}
+\toprule
+$x$ & observed & first & second & integral & obs.$-$first & obs.$-$second & obs.$-$integral & noise & largest $h$ & its value \\
+\midrule
+$10^{9}$ & 0.4387 & 0.3950 & 0.4288 & 0.4353 & 0.0474 & 0.0113 & 0.0044 & 0.0058 & 84 & -0.8611 \\
+$10^{10}$ & 0.4330 & 0.3950 & 0.4254 & 0.4313 & 0.0412 & 0.0085 & 0.0023 & 0.0022 & 84 & -0.8498 \\
+$10^{11}$ & 0.4285 & 0.3950 & 0.4226 & 0.4278 & 0.0364 & 0.0066 & 0.0009 & 0.0008 & 84 & -0.8413 \\
+$10^{12}$ & 0.4251 & 0.3950 & 0.4203 & 0.4247 & 0.0327 & 0.0053 & 0.0004 & 0.0003 & 84 & -0.8350 \\
+\bottomrule
+\end{tabular}

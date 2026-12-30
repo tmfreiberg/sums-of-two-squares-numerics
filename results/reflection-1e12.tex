@@ -1,0 +1,16 @@
+% The ratio of the counts of {0 1 4} and {0 3 4}, observed and predicted
+% S ratio 1.500000000000; dD = -0.1155245301; dE = 0.0830190544; L = log x; D, E exact
+% first: s (1 + dD/L); second: s (1 + dD/L + (dE - D_2 dD)/L^2); integral: I_1/I_2
+% noise: s sqrt(1/B_1 + 1/B_2), the Poisson scale, counts taken as independent
+% made by sots 0.1.0, source 933b6b9c9d03b51745e0876529a28e224a0cbec8: sots table reflection runs/1e12
+% from runs/1e12/counts.csv, sha256 9876c363a1dafce6be10410df436cb2ce3359a2861429b5a67370f205bb580ea
+\begin{tabular}{lrrrrrr}
+\toprule
+$x$ & observed & $\mathfrak{S}$ ratio & first & second & integral & noise \\
+\midrule
+$10^{9}$ & 1.493086 & 1.500000 & 1.491638 & 1.491889 & 1.492234 & 0.000911 \\
+$10^{10}$ & 1.493386 & 1.500000 & 1.492474 & 1.492678 & 1.492914 & 0.000313 \\
+$10^{11}$ & 1.493729 & 1.500000 & 1.493158 & 1.493326 & 1.493495 & 0.000107 \\
+$10^{12}$ & 1.494073 & 1.500000 & 1.493729 & 1.493870 & 1.493994 & 0.000036 \\
+\bottomrule
+\end{tabular}
