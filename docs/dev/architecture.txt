@@ -23,6 +23,7 @@ Layout
       classes.py      predictions for valuation classes, as the histograms
       tables.py       the paper's tables from a run's counts, CSV and LaTeX
       plots.py        the paper's figures (matplotlib), PDF and PNG
+      signs.py        the sign of B - I_{0}: exactly, and on a run's grid
     scripts/gate.py   the checks
     tests/unit/, integration/, e2e/
                       the tiers, marked by folder
@@ -148,6 +149,11 @@ is the density of I_H, the grid's weights times t^(-sigma)
 to a = 2000, then as an integral in closed form plus the
 trapezoidal end terms, 1e-9 against summing every a.
 single-families: the same split for {0}, c = 1, 2, 9, 49.
+sign-test, sign-exact (signs): R(x) by decade on a run's grid (a {0}
+run with 1000 checkpoints a decade, runs/sign-1e12), and B(m) - I_{0}(m+1)
+at every integer m to 10^8 from crosscheck.indicator, checked against
+the run at its checkpoints: B - I_{0} is least on [m, m+1) just before
+m + 1, so that decides every real x. KAPPA is the paper repo's constant.
 
 plots: matplotlib's Figure object, never pyplot, so no global state and
 no display. _small_multiples draws one panel per set, axes shared, the

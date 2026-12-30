@@ -26,9 +26,11 @@ from pathlib import Path
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.ticker import FixedLocator, NullLocator
+from matplotlib.transforms import blended_transform_factory
 
 from sums_of_two_squares_numerics.integrals import THIRD
 from sums_of_two_squares_numerics.runs import set_name
+from sums_of_two_squares_numerics.signs import KAPPA
 from sums_of_two_squares_numerics.tables import MAIN_TERM_SETS, Counts, Residuals, residuals_of
 
 SERIES = "#257de0"
@@ -185,13 +187,63 @@ def ratio_figure(data: Sequence[Residuals], half: Sequence[Residuals] | None = N
     )
 
 
+def sign_figure(data: Sequence[Residuals], half: Sequence[Residuals] | None = None) -> Figure:
+    """Draw R(x) = (B - I_{0}) (log x)^(3/4) / sqrt(x) with rho_{1/2} against x, and KAPPA.
+
+    Args:
+        data: Ignored (rho_{1/3}); the figure is of half.
+        half: The residuals of {0} with rho_{1/2}.
+
+    Returns:
+        The figure, not yet saved.
+
+    Raises:
+        ValueError: If half is not the residuals of {0} alone.
+    """
+    del data
+    if half is None or [item.h_set for item in half] != [(0,)]:
+        raise ValueError("the sign figure takes the residuals of {0} with rho_{1/2}")
+    item = half[0]
+    r_values = [
+        (b - i) * math.log(x) ** 0.75 / math.sqrt(x)
+        for x, b, i in zip(item.xs, item.counts, item.integrals, strict=True)
+    ]
+    figure = Figure(figsize=(7.0, 3.2))
+    panel = figure.subplots()
+    panel.axhline(KAPPA, color=MUTED, linewidth=0.8, linestyle=(0, (4, 3)), zorder=1)
+    panel.plot(item.xs, r_values, color=SERIES, linewidth=1.0, zorder=2)
+    panel.set_xscale("log")
+    panel.text(
+        1.01,
+        KAPPA,
+        f"$\\kappa = {KAPPA}$",
+        transform=blended_transform_factory(panel.transAxes, panel.transData),
+        color=MUTED,
+        fontsize=8,
+        va="center",
+        ha="left",
+    )
+    panel.set_xlabel("$x$", color=TEXT, fontsize=9)
+    panel.set_ylabel("$(B(x) - I_{0}(x))\\,(\\log x)^{3/4} / \\sqrt{x}$", color=TEXT, fontsize=9)
+    panel.grid(True, color=GRID, linewidth=0.6)
+    panel.set_axisbelow(True)
+    panel.tick_params(colors=MUTED, labelcolor=TEXT, labelsize=8, length=3)
+    for side in ("top", "right"):
+        panel.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        panel.spines[side].set_color(MUTED)
+    figure.tight_layout()
+    return figure
+
+
 FIGURES = {
     "residuals": residual_figure,
     "ratios": ratio_figure,
     "residuals-endpoint": residual_figure,
     "ratios-endpoint": ratio_figure,
+    "sign": sign_figure,
 }
-WITH_HALF = frozenset({"residuals-endpoint", "ratios-endpoint"})
+WITH_HALF = frozenset({"residuals-endpoint", "ratios-endpoint", "sign"})
 
 
 def residuals(

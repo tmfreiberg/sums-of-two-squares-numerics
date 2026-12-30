@@ -27,6 +27,9 @@ x, and times sqrt(h), with whether h is in B. pairs-squarefree: the same
 times sqrt(c(h)), c(h) the squarefree part of h. pair-families: for h in
 B, the n = c a^2 <= x (all in B_H) against the model's count of them.
 single-families: the same for k = 1, c = 1, 2, 9, 49, with the rest of B.
+sign-test: R(x) = (B - I_{0}) (log x)^(3/4)/sqrt(x) on a run's grid, by
+decade, and the signs of B - I_{0}; sign-exact: B(m) - I_{0}(m+1) at
+every integer m to 10^8, which decides every real x there.
 
 pairs, pairs-summary, split-pairs, reflection: the second-order
 constants against ratios of counts. With R_h = B_{0,h}/B_{0,1} and
@@ -46,14 +49,18 @@ from __future__ import annotations
 
 import csv
 import math
+import statistics
 from collections.abc import Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
+import numpy as np
 from mpmath import mp
 
+from sums_of_two_squares_numerics import signs
 from sums_of_two_squares_numerics.arith import squarefree_part
+from sums_of_two_squares_numerics.crosscheck import indicator
 from sums_of_two_squares_numerics.integrals import (
     DEFAULT_NODES,
     HALF,
@@ -1391,6 +1398,152 @@ def single_families(
     )
 
 
+EXACT_UP_TO = 10**8
+
+
+def _zero_checkpoints(counts: Counts, start: int) -> list[int]:
+    """Return the run's checkpoints for {0} from start up, increasing.
+
+    Args:
+        counts: As read_counts returns.
+        start: The least x.
+
+    Returns:
+        The x.
+
+    Raises:
+        ValueError: If there is none.
+    """
+    xs = sorted(x for (x, name) in counts if name == "0" and x >= start)
+    if not xs:
+        raise ValueError(f"the run has no count of {{0}} at x >= {start}")
+    return xs
+
+
+def sign_test(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = ((0,),),
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return R(x) = (B - I_{0}) (log x)^(3/4)/sqrt(x), rho_{1/2}, by decade on the run's grid.
+
+    Args:
+        counts: As read_counts returns; every checkpoint of {0} from 10^2.
+        sets: Only {0}.
+        xs: Ignored.
+
+    Returns:
+        One row per decade.
+
+    Raises:
+        ValueError: If a set other than {0} is given, or the run has no
+            checkpoint from 10^2.
+    """
+    del xs
+    if list(sets) != [(0,)]:
+        raise ValueError(f"this table is for {{0}} only, got {list(sets)}")
+    points = _zero_checkpoints(counts, 100)
+    rows = []
+    for d in signs.decades(points, [counts[(x, "0")] for x in points]):
+        r, dev = d.r_values, d.deviations
+        rows.append(
+            (
+                power_of_ten(d.low),
+                str(d.points),
+                str(d.negatives),
+                str(d.last_negative or ""),
+                f"{min(r):.4f}",
+                f"{max(r):.4f}",
+                f"{statistics.mean(r):.4f}",
+                f"{statistics.median(r):.4f}",
+                f"{min(dev):.4f}",
+                f"{max(dev):.4f}",
+                f"{statistics.mean(dev):.4f}",
+                f"{statistics.median(dev):.4f}",
+            )
+        )
+    return Table(
+        title="R(x) = (B(x) - I_{0}(x)) (log x)^(3/4) / sqrt(x), rho_{1/2}, by decade",
+        header=(
+            "decade",
+            "points",
+            "B < I",
+            "last B < I",
+            "R min",
+            "R max",
+            "R mean",
+            "R median",
+            "D min",
+            "D max",
+            "D mean",
+            "D median",
+        ),
+        rows=tuple(rows),
+        notes=(
+            "every checkpoint of the run in [10^d, 10^(d+1)); 10^12 joins the decade below",
+            f"D = (R - kappa) (log x)^(3/4), kappa = {signs.KAPPA}: the paper repo's constant,"
+            " given, not computed here",
+            "B < I: checkpoints with B(x) < I_{0}(x); nothing fitted",
+        ),
+    )
+
+
+def sign_exact(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = ((0,),),
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return the least of B(m) - I_{0}(m + 1) over every integer m, by decade, to EXACT_UP_TO.
+
+    That decides the sign of B(x) - I_{0}(x) at every real x in [2,
+    EXACT_UP_TO]. B comes from ``crosscheck.indicator``, checked first
+    against the run's count at every checkpoint up to EXACT_UP_TO.
+
+    Args:
+        counts: As read_counts returns.
+        sets: Only {0}.
+        xs: Ignored.
+
+    Returns:
+        One row per decade of m.
+
+    Raises:
+        ValueError: If a set other than {0} is given, or the sieve
+            disagrees with the run.
+    """
+    del xs
+    if list(sets) != [(0,)]:
+        raise ValueError(f"this table is for {{0}} only, got {list(sets)}")
+    member = indicator(EXACT_UP_TO)
+    totals = np.cumsum(member[1:], dtype=np.int64)
+    checked = [x for x in _zero_checkpoints(counts, 1) if x <= EXACT_UP_TO]
+    wrong = [x for x in checked if int(totals[x - 1]) != counts[(x, "0")]]
+    if wrong:
+        raise ValueError(f"the sieve disagrees with the run at x = {wrong[:5]}")
+    rows = tuple(
+        (
+            str(m.low),
+            str(m.high),
+            f"{m.least:.4f}",
+            str(m.at),
+            str(m.negatives),
+            str(m.last_negative or ""),
+        )
+        for m in signs.exact_margins(EXACT_UP_TO, member)
+    )
+    return Table(
+        title="B(m) - I_{0}(m + 1), rho_{1/2}, its least over every integer m, by decade",
+        header=("from m", "to m", "least", "at m", "below 0", "last below 0"),
+        rows=rows,
+        notes=(
+            "B(x) - I_{0}(x) is least on [m, m+1) just before m + 1: so this decides every real x",
+            f"B by crosscheck's numpy sieve, equal to the run's count at all {len(checked)}"
+            f" checkpoints up to {EXACT_UP_TO}",
+            "nothing fitted",
+        ),
+    )
+
+
 ENDPOINT_LATEX = (
     "$H$",
     "$x$",
@@ -1480,6 +1633,22 @@ SINGLE_FAMILY_LATEX = (
     "$1 - $ that",
 )
 
+SIGN_TEST_LATEX = (
+    "decade",
+    "points",
+    "$B < I$",
+    "last",
+    "$R$ min",
+    "$R$ max",
+    "$R$ mean",
+    "$R$ median",
+    "$D$ min",
+    "$D$ max",
+    "$D$ mean",
+    "$D$ median",
+)
+SIGN_EXACT_LATEX = ("from $m$", "to $m$", "least", "at $m$", "below 0", "last")
+
 RESIDUALS_LATEX = ("$H$", "$x$", "$B_H(x)$", "$I_H(x)$", "$B_H/I_H$", "$(B_H - I_H)/\\sqrt{I_H}$")
 
 PAIRS_LATEX = (
@@ -1543,6 +1712,8 @@ TABLES = {
     "pairs-squarefree": (pairs_squarefree, SQUAREFREE_LATEX),
     "pair-families": (pair_families, FAMILY_LATEX),
     "single-families": (single_families, SINGLE_FAMILY_LATEX),
+    "sign-test": (sign_test, SIGN_TEST_LATEX),
+    "sign-exact": (sign_exact, SIGN_EXACT_LATEX),
 }
 DEFAULT_SETS = {
     "main-terms": MAIN_TERM_SETS,
@@ -1560,4 +1731,6 @@ DEFAULT_SETS = {
     "pairs-squarefree": PAIR_SETS,
     "pair-families": FAMILY_SETS,
     "single-families": ((0,),),
+    "sign-test": ((0,),),
+    "sign-exact": ((0,),),
 }

@@ -15,6 +15,7 @@ from sums_of_two_squares_numerics.plots import (
     ratio_figure,
     residual_figure,
     save,
+    sign_figure,
 )
 from sums_of_two_squares_numerics.tables import (
     HALF_NODES,
@@ -27,6 +28,8 @@ from sums_of_two_squares_numerics.tables import (
     pairs_root_x,
     pairs_squarefree,
     residuals,
+    sign_exact,
+    sign_test,
     single_families,
     two_adic_cap,
 )
@@ -102,7 +105,13 @@ def test_the_ratio_figure_is_log_log_when_every_value_is_positive() -> None:
     panel = ratio_figure([ONE]).axes[0]
     assert panel.get_yscale() == "symlog"
     assert len(panel.lines) == 2
-    assert set(FIGURES) == {"residuals", "ratios", "residuals-endpoint", "ratios-endpoint"}
+    assert set(FIGURES) == {
+        "residuals",
+        "ratios",
+        "residuals-endpoint",
+        "ratios-endpoint",
+        "sign",
+    }
 
 
 def test_rho_one_half_is_drawn_beside_rho_one_third() -> None:
@@ -214,3 +223,24 @@ def test_the_single_families_table_splits_b_minus_i_exactly() -> None:
         assert float(row[7]) + float(row[8]) == pytest.approx(1.0)
     with pytest.raises(ValueError, match="only"):
         single_families(counts, [(0, 1)], [x])
+
+
+def test_the_sign_tables_from_invented_counts() -> None:
+    """sign-test by decade from 10^2; sign-exact refuses a run its sieve disagrees with."""
+    counts = {(100, "0"): 43, (1000, "0"): 330, (5000, "0"): 1500, (10000, "0"): 2749}
+    table = sign_test(counts, [(0,)])
+    assert [row[:3] for row in table.rows] == [("1e2", "1", "0"), ("1e3", "3", "0")]
+    with pytest.raises(ValueError, match="only"):
+        sign_test(counts, [(0, 1)])
+    with pytest.raises(ValueError, match="disagrees"):
+        sign_exact({(100, "0"): 44}, [(0,)])
+
+
+def test_the_sign_figure_draws_r_and_kappa() -> None:
+    """One panel: R and the line kappa; anything but {0} with rho_{1/2} refused."""
+    half = Residuals((0,), (1000, 10000), (330, 2749), (322.25, 2729.06), endpoint=HALF)
+    panel = sign_figure([], [half]).axes[0]
+    assert panel.get_xscale() == "log"
+    assert len(panel.lines) == 2
+    with pytest.raises(ValueError, match="sign figure"):
+        sign_figure([], None)
