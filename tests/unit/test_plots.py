@@ -23,6 +23,7 @@ from sums_of_two_squares_numerics.tables import (
     endpoint,
     endpoint_share,
     excess_over_root_x,
+    pairs_root_x,
     residuals,
     two_adic_cap,
 )
@@ -147,3 +148,24 @@ def test_the_cap_and_root_x_tables_from_invented_counts() -> None:
     root = excess_over_root_x(counts, [(0, 1)])
     half = integral_h((0, 1), [1e6], n=HALF_NODES, endpoint=HALF)[0]
     assert float(root.rows[0][4]) == pytest.approx((500 - half) / 1000, abs=1e-5)
+
+
+def test_the_pairs_root_x_table_from_invented_counts() -> None:
+    """{0} first, then each pair; h in B and h = m^2 or 2m^2 marked; excess over sqrt(x)."""
+    x = 10**6
+    counts = {(x, "0"): 200000, (x, "0 1"): 30000, (x, "0 3"): 15000, (x, "0 8"): 9000}
+    table = pairs_root_x(counts, [(0, 1), (0, 3), (0, 8)], [x])
+    assert [row[:4] for row in table.rows] == [
+        ("{0}", "", "", ""),
+        ("{0 1}", "1", "yes", "yes"),
+        ("{0 3}", "3", "no", "no"),
+        ("{0 8}", "8", "yes", "yes"),
+    ]
+    half = integral_h((0, 3), [1e6], n=HALF_NODES, endpoint=HALF)[0]
+    row = table.rows[2]
+    assert float(row[7]) == pytest.approx((15000 - half) / 1000, abs=1e-5)
+    assert float(row[8]) == pytest.approx(float(row[7]) * math.sqrt(3), abs=1e-4)
+    assert float(row[9]) == pytest.approx(math.sqrt(half / x), abs=1e-5)
+    assert table.rows[0][8] == ""
+    with pytest.raises(ValueError, match="pairs"):
+        pairs_root_x(counts, [(0, 1, 2)], [x])

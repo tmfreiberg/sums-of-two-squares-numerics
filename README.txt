@@ -78,6 +78,10 @@ the defaults are the paper's. The tables:
                  residuals
     excess-root-x  (B_H - I_H)/sqrt(x) with each rho at every checkpoint
                  from 10^6, for {0,1,4}, {0,3,4} and {0,1}
+    pairs-root-x  (B_H - I_H)/sqrt(x) with rho_{1/2} for {0} and the
+                 pairs {0, h}, h <= 100, at the paper's x; times sqrt(h);
+                 whether h is in B, and is m^2 or 2m^2; the noise
+                 scale sqrt(I_H/x)
 
 plot draws a figure from a finished run (checked against its manifest
 first), prints what it shows, and with --apply saves it to each FILE
@@ -97,8 +101,8 @@ The files in results/ were made by
         --csv results/refined-1e12.csv --tex results/refined-1e12.tex
 
 and the same for pairs, pairs-summary, split-pairs and reflection, each
-to results/NAME-1e12.csv and .tex (also endpoint-share, two-adic-cap
-and excess-root-x); residuals and endpoint to their CSV only; and
+to results/NAME-1e12.csv and .tex (also endpoint-share, two-adic-cap,
+excess-root-x and pairs-root-x); residuals and endpoint to their CSV only; and
 
     uv run sots plot residuals runs/1e12 --apply \
         results/residuals-1e12.pdf results/residuals-1e12.png

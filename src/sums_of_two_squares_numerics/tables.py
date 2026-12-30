@@ -21,7 +21,9 @@ the share of the excess over the integral that the endpoint accounts for.
 
 two-adic-cap: I_H with rho_{1/2} when the 2-adic valuations in S(H; u)
 are capped at 20 and 30, against the exact I_H (no cap). excess-root-x:
-(B_H - I_H)/sqrt(x) at every checkpoint from 10^6.
+(B_H - I_H)/sqrt(x) at every checkpoint from 10^6. pairs-root-x: the
+same with rho_{1/2} for {0} and the pairs {0, h}, h <= 100, at the paper's
+x, and times sqrt(h), with whether h is in B.
 
 pairs, pairs-summary, split-pairs, reflection: the second-order
 constants against ratios of counts. With R_h = B_{0,h}/B_{0,1} and
@@ -56,6 +58,7 @@ from sums_of_two_squares_numerics.integrals import (
     integral_h,
     integral_rho_power,
 )
+from sums_of_two_squares_numerics.reference import is_in_b
 from sums_of_two_squares_numerics.runs import set_name
 from sums_of_two_squares_numerics.series import correction_terms, singular_series
 
@@ -1090,6 +1093,83 @@ def excess_over_root_x(
     )
 
 
+def _square_or_twice(h: int) -> bool:
+    """Say whether h is m^2 or 2 m^2 for some integer m.
+
+    Args:
+        h: A positive integer.
+
+    Returns:
+        True for 1, 2, 4, 8, 9, 16, 18, ...
+    """
+    odd = h // 2 if h % 2 == 0 and math.isqrt(h) ** 2 != h else h
+    return math.isqrt(odd) ** 2 == odd
+
+
+def pairs_root_x(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = PAIR_SETS,
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return (B_H - I_H)/sqrt(x) with rho_{1/2} for {0} and each pair {0, h}, and times sqrt(h).
+
+    Args:
+        counts: As read_counts returns.
+        sets: The pairs {0, h}; {0} is always added first.
+        xs: The x, checkpoints of the run.
+
+    Returns:
+        One row per set and x.
+
+    Raises ValueError, from ``_pair_sets``, if a set is not {0, h}, and
+    from ``count_of`` if the run lacks a count.
+    """
+    hs = _pair_sets(sets)
+    floats = [float(x) for x in xs]
+    rows = []
+    for h_set in [(0,), *((0, h) for h in hs)]:
+        values = integral_h(h_set, floats, n=HALF_NODES, endpoint=HALF)
+        h = h_set[-1]
+        for x, value in zip(xs, values, strict=True):
+            excess = (count_of(counts, h_set, x) - value) / math.sqrt(x)
+            rows.append(
+                (
+                    "{" + set_name(h_set) + "}",
+                    str(h) if h else "",
+                    "yes" if h and is_in_b(h) else ("no" if h else ""),
+                    ("yes" if _square_or_twice(h) else "no") if h else "",
+                    power_of_ten(x),
+                    str(count_of(counts, h_set, x)),
+                    f"{value:.1f}",
+                    f"{excess:.5f}",
+                    f"{excess * math.sqrt(h):.5f}" if h else "",
+                    f"{math.sqrt(value / x):.5f}",
+                )
+            )
+    return Table(
+        title="(B_H(x) - I_H(x))/sqrt(x) with rho_{1/2}, for {0} and the pairs {0, h}",
+        header=(
+            "set",
+            "h",
+            "h in B",
+            "h = m^2 or 2m^2",
+            "x",
+            "count",
+            "integral 1/2",
+            "excess/sqrt(x)",
+            "times sqrt(h)",
+            "noise",
+        ),
+        rows=tuple(rows),
+        notes=(
+            "integral 1/2: I_H(x) with the u integral over [0, 1/2]^k; for {0}, I_{0}(x)",
+            "excess/sqrt(x): (B_H - I_H)/sqrt(x); times sqrt(h): that times sqrt(h)",
+            "h in B: h a sum of two squares; h = m^2 or 2m^2: for some integer m",
+            "noise: sqrt(I_H/x), the Poisson scale of excess/sqrt(x); nothing fitted",
+        ),
+    )
+
+
 ENDPOINT_LATEX = (
     "$H$",
     "$x$",
@@ -1130,6 +1210,19 @@ ROOT_X_LATEX = (
     "$B_H(x)$",
     "$(B_H - I_H[\\rho_{1/3}])/\\sqrt{x}$",
     "$(B_H - I_H[\\rho_{1/2}])/\\sqrt{x}$",
+)
+
+PAIRS_ROOT_X_LATEX = (
+    "$H$",
+    "$h$",
+    "$h \\in \\mathbb{B}$",
+    "$h = m^2, 2m^2$",
+    "$x$",
+    "$B_H(x)$",
+    "$I_H[\\rho_{1/2}]$",
+    "$(B_H - I_H)/\\sqrt{x}$",
+    "$\\times \\sqrt{h}$",
+    "$\\sqrt{I_H/x}$",
 )
 
 RESIDUALS_LATEX = ("$H$", "$x$", "$B_H(x)$", "$I_H(x)$", "$B_H/I_H$", "$(B_H - I_H)/\\sqrt{I_H}$")
@@ -1191,6 +1284,7 @@ TABLES = {
     "endpoint-share": (endpoint_share, SHARE_LATEX),
     "two-adic-cap": (two_adic_cap, TWO_ADIC_LATEX),
     "excess-root-x": (excess_over_root_x, ROOT_X_LATEX),
+    "pairs-root-x": (pairs_root_x, PAIRS_ROOT_X_LATEX),
 }
 DEFAULT_SETS = {
     "main-terms": MAIN_TERM_SETS,
@@ -1204,4 +1298,5 @@ DEFAULT_SETS = {
     "endpoint-share": MAIN_TERM_SETS,
     "two-adic-cap": TWO_ADIC_SETS,
     "excess-root-x": ROOT_X_SETS,
+    "pairs-root-x": PAIR_SETS,
 }

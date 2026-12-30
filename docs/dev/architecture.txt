@@ -138,6 +138,8 @@ two_adic_cap: the open ball's geometric sum stops at the cap, and balls
 with a decided valuation above it go), against the exact I_H, which
 sums every valuation; only for measuring what a cap costs.
 excess-root-x: (B_H - I_H)/sqrt(x) from 10^6 with each rho.
+pairs-root-x: the same with rho_{1/2} for {0} and the pairs {0, h},
+h <= 100, with the noise scale sqrt(I_H/x).
 
 plots: matplotlib's Figure object, never pyplot, so no global state and
 no display. _small_multiples draws one panel per set, axes shared, the
