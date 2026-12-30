@@ -1,0 +1,8 @@
+# sots 0.1.0, source 039b0af1df00b1c045782c860b60bd34bbaf9814
+# n from 1 to 1000000000000; spec sha256 1c06e02a69583f95669f9939388246e4b0aaf3e3fdf1990b19aad8e7cf613352
+# n runs over 1 <= n <= x; B is the set of sums of two squares, 0 included;
+# a set H counts the n with n + h in B for every h in H; a set is written
+# as its elements separated by spaces; residues are of n; valuations are
+# capped (nu_2 at 10, nu_3 and nu_5 at 6), the cap standing for 'cap or
+# more'; a histogram cell not listed is 0.
+x,set,modulus,residue,count
