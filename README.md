@@ -73,6 +73,8 @@ agree exactly. Of its Table 4, the rows a = 1 agree exactly; the rows a
 = 0 print 3906419030 for h = 1 and 4062607000 for h = 5, where this run
 gives 3906418942 and 4062607214 (one less for n = 0 would be 3906419029
 and 4062606999).
+The counts of {0, 1} and {0, 1, 2} at x = 1, ..., 9 * 10^9 are each one
+less than in FKR2017 Figures 2 and 3, which count n from 0.
 
 
 Checks
