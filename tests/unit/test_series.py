@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
+from typing import Any
 
 import mpmath
 import pytest
@@ -30,12 +31,16 @@ from sums_of_two_squares_numerics.arith import primes_up_to, valuation
 from sums_of_two_squares_numerics.local import in_local_set, local_factor
 from sums_of_two_squares_numerics.series import (
     CHI_MINUS_4,
+    _l_and_derivatives,
+    correction_terms,
     generic_factor,
     landau_ramanujan,
     local_tilted_factor,
     log_derivative_l1,
     log_expansion,
+    log_series_derivatives,
     prime_sum_tail,
+    prime_sum_tail_derivatives,
     shanks_beta,
     singular_series,
 )
@@ -274,3 +279,55 @@ def test_bad_arguments_are_refused(call: Callable[[], object], message: str) -> 
     """Each refusal says what was wrong."""
     with pytest.raises(ValueError, match=message):
         call()
+
+
+def test_the_exact_derivatives_match_central_differences() -> None:
+    """Gradient and Hessian of log S({0,1}; u) at 0 against differences with step 10^-4."""
+    grad, hess = log_series_derivatives([0, 1])
+    h = mpf("1e-4")
+
+    def f(a: Any, b: Any) -> Any:
+        return mpmath.log(singular_series([0, 1], [a, b], dps=25))
+
+    with mpmath.workdps(30):
+        f00 = f(0, 0)
+        assert abs((f(h, 0) - f(-h, 0)) / (2 * h) - grad[0]) < 1e-7
+        assert abs((f(0, h) - f(0, -h)) / (2 * h) - grad[1]) < 1e-7
+        assert abs((f(h, 0) - 2 * f00 + f(-h, 0)) / h**2 - hess[0][0]) < 1e-7
+        assert abs((f(h, h) - f(h, -h) - f(-h, h) + f(-h, -h)) / (4 * h * h) - hess[0][1]) < 1e-7
+
+
+@pytest.mark.parametrize(
+    ("hs", "d_paper", "digits"), [((0, 1), "0.15688", 5), ((0, 1, 2), "1.58548", 6)]
+)
+def test_d_matches_the_paper(hs: tuple[int, ...], d_paper: str, digits: int) -> None:
+    """D_{0,1} = 0.15688 and D_{0,1,2} = 1.58548, as the brief prints them."""
+    d, _ = correction_terms(hs)
+    assert mpmath.nstr(d, digits) == d_paper
+
+
+def test_l_derivatives_of_chi_minus_4_match_the_alternating_series() -> None:
+    """L' and L'' at 7/3 from Hurwitz zeta against sum (-1)^n (-log(2n+1))^m (2n+1)^-s."""
+    with mpmath.workdps(30):
+        s = mpf(7) / 3
+        _, first, second = _l_and_derivatives(s, twisted=True)
+        for order, value in ((1, first), (2, second)):
+            series = mpmath.nsum(
+                lambda n, order=order: (
+                    (-1) ** n * (-mpmath.log(2 * n + 1)) ** order / (2 * n + 1) ** s
+                ),
+                [0, mpmath.inf],
+                method="alternating",
+            )
+            assert abs(value - series) < mpf(10) ** -25
+
+
+def test_prime_sum_derivatives_match_differences_of_the_sum() -> None:
+    """Pi' and Pi'' at s = 2 against central differences of prime_sum_tail."""
+    with mpmath.workdps(40):
+        h = mpf("1e-6")
+        for residue in (1, 3):
+            d1, d2 = prime_sum_tail_derivatives(2, residue, 100)
+            f = [prime_sum_tail(2 + j * h, residue, 100) for j in (-1, 0, 1)]
+            assert abs((f[2] - f[0]) / (2 * h) - d1) < mpf(10) ** -10
+            assert abs((f[2] - 2 * f[1] + f[0]) / h**2 - d2) < mpf(10) ** -8

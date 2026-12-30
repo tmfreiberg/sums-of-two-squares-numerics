@@ -17,7 +17,9 @@ Layout
       counter.py      the compiled counter: B_H(x), histograms, classes
       runs.py         spec files, run directories, restarting, data files
       crosscheck.py   the second method: every tally by a numpy sieve
-      series.py       S(H), S(H; u), K and beta in high precision (mpmath)
+      series.py       S(H), S(H; u), K, beta, D_H, E_H in high precision
+      tilted.py       S(H; u) in double precision on a grid of u
+      integrals.py    g, rho, I_{0}(x), I_H(x), the predicted ratio
     scripts/gate.py   the checks
     tests/unit/, integration/, e2e/
                       the tiers, marked by folder
@@ -58,8 +60,35 @@ beta by the same sums; L'/L(1, chi_-4) by its closed form, as mpmath's
 numerical derivative of L at 1 is wrong in the tenth digit. Results keep
 the working precision (dps + 10 digits) whatever the caller's: rounding
 on return to mpmath's default would leave 16 digits. A tilted series of
-three elements takes seconds: fine here, too slow inside the integrals of
-item 7, which need their own way to evaluate it.
+three elements takes seconds: fine here, too slow inside the integrals,
+for which tilted evaluates it on a grid. D_H and E_H come from the exact
+gradient and Hessian of log S(H; u) at 0 (log_series_derivatives): the
+ball recursion differentiated by mpmath (elementary in u), closed forms
+at the other primes up to P, and the derivatives Pi', Pi'' of the prime
+sums beyond P from those of log zeta and log L (L's through Hurwitz zeta:
+mpmath.dirichlet's second derivative is wrong). In E_H the sum of V_ij
+runs over all i, j, the diagonal included; a fit of the integral at
+large x confirms it (E_{0,1} = 0.48810, E_{0,1,2} = 5.48906; the brief's
+0.4885 and 5.4898 came from differences in double precision).
+
+tilted: S(H; u) on a tensor grid, in numpy. At the exceptional primes
+the final balls (series.final_balls) make S_p a sum of outer products of
+one-variable factors; at the other primes up to P the closed form,
+vectorised; beyond P each monomial's prime sum Pi_c(s) from a Chebyshev
+interpolant of Pi_c(s) P^(s-1) on [4/3, 8], built once from exact
+values computed with enough digits to survive the cancellation inside
+prime_sum_tail (at s = 8, P = 1000, the sum is 10^-23 of log zeta).
+Agrees with series point by point to 10^-13.
+
+integrals: g, its weight G(v) = 2 v g(v^2) in v = sqrt(u) (smooth: the
+u^(-1/2) of g cancels), A(s) from an identity of zeta and L with no
+prime sum, Gauss--Legendre nodes in v with G folded into the weights.
+I_{0}(x) = the integral of g(u) (x^(1-u) - 2^(1-u)); I_H(x) = the
+integral over [0, 1/3]^k of S(H; u) prod (1 - u_j) g(u_j) times the t
+integral of t^(-sum u), done in closed form. 48 nodes a side; 64 change
+nothing above 10^-13. The second quadrature is mpmath's tanh-sinh in u.
+Measured: the paper repo's old script (primes to 10^5 on the grid, no
+tail) made I_H about 5 * 10^-7 too large: the 7th digit of the ratios.
 
 reference: membership in B two ways, from the factorization and by the
 paper's sieve criterion (S_2 and S_p for p <= sqrt(n) only, which the
