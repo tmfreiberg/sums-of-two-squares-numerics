@@ -9,6 +9,13 @@ decade by decade.
 On a grid: a run's checkpoints, R(x) = (B(x) - I_{0}(x)) (log x)^(3/4) /
 sqrt(x), against the constant KAPPA given by the paper repo (not computed
 here), and (R - KAPPA) (log x)^(3/4).
+
+The left cut (the paper repo's formula, computed here independently):
+J(x) = (1/(pi sqrt 2)) int_{1/4}^{1/2} x^s |F(s)| / s ds, with |F(s)|^2 =
+|zeta(s)| L(s, chi_-4) |E(s)| / (1 - 2^-s) and |E(s)|^2 = (1 - 2^-2s)
+|zeta(2s)| A(4s) / L(2s, chi_-4), A = integrals.inert_product (no prime
+sum). Then Z(x) = B(x) - I_{0}(x) - M(2) - J(x), M(2) =
+integrals.model_count(2): the count less every term but the zeros'.
 """
 
 from __future__ import annotations
@@ -17,11 +24,20 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+import mpmath
 import numpy as np
 import numpy.typing as npt
+from mpmath import mp, mpf
 
 from sums_of_two_squares_numerics.crosscheck import indicator
-from sums_of_two_squares_numerics.integrals import HALF, _weight_and_sigma
+from sums_of_two_squares_numerics.integrals import (
+    HALF,
+    _weight_and_sigma,
+    inert_product,
+    model_count,
+    nodes,
+)
+from sums_of_two_squares_numerics.series import CHI_MINUS_4
 
 KAPPA = 0.785944
 SIGN_NODES = 32
@@ -126,6 +142,23 @@ class Decade:
     deviations: tuple[float, ...]
 
 
+def _group(xs: Sequence[int]) -> dict[int, list[int]]:
+    """Return the indices of xs by decade d, [10^d, 10^(d+1)); a last x = 10^D joins d = D - 1.
+
+    Args:
+        xs: The checkpoints, increasing.
+
+    Returns:
+        The indices for each d, in order.
+    """
+    top = math.floor(math.log10(xs[-1]))
+    groups: dict[int, list[int]] = {}
+    for i, x in enumerate(xs):
+        d = min(len(str(x)) - 1, top - 1 if x == 10**top else top)
+        groups.setdefault(d, []).append(i)
+    return groups
+
+
 def decades(xs: Sequence[int], counts: Sequence[int]) -> list[Decade]:
     """Return R(x) and the signs of B - I_{0} decade by decade (10^12 joins the last).
 
@@ -137,11 +170,7 @@ def decades(xs: Sequence[int], counts: Sequence[int]) -> list[Decade]:
         One Decade per decade that has a checkpoint.
     """
     values = _integral_at(np.array(xs, dtype=np.float64))
-    top = math.floor(math.log10(xs[-1]))
-    groups: dict[int, list[int]] = {}
-    for i, x in enumerate(xs):
-        d = min(len(str(x)) - 1, top - 1 if x == 10**top else top)
-        groups.setdefault(d, []).append(i)
+    groups = _group(xs)
     out = []
     for d in sorted(groups):
         r_values, deviations, negative = [], [], []
@@ -163,4 +192,153 @@ def decades(xs: Sequence[int], counts: Sequence[int]) -> list[Decade]:
                 tuple(deviations),
             )
         )
+    return out
+
+
+LEFT_NODES = 32
+LEFT_DPS = 25
+
+
+def left_cut_density(s: mpmath.mpf) -> mpmath.mpf:
+    """Return |F(s)| / (s pi sqrt 2), the integrand of J, for 1/4 < s < 1/2.
+
+    Works at the current mpmath precision.
+
+    Args:
+        s: Real, 1/4 < s < 1/2.
+
+    Returns:
+        The integrand without x^s.
+
+    Raises:
+        ValueError: If s is outside (1/4, 1/2).
+    """
+    s = mpf(s)
+    if not mpf(1) / 4 < s < mpf(1) / 2:
+        raise ValueError(f"the left cut is 1/4 < s < 1/2, got {s}")
+    two = mpf(2)
+    e_squared = (1 - two ** (-2 * s)) * abs(mpmath.zeta(2 * s)) * inert_product(4 * s)
+    e_abs = mpmath.sqrt(e_squared / mpmath.dirichlet(2 * s, CHI_MINUS_4))
+    f_squared = abs(mpmath.zeta(s)) * mpmath.dirichlet(s, CHI_MINUS_4) * e_abs / (1 - two ** (-s))
+    return mpmath.sqrt(f_squared) / (s * mpmath.pi * mpmath.sqrt(2))
+
+
+@dataclass(frozen=True)
+class LeftNodes:
+    """Points s and weights with J(x) = sum of weights * x^s.
+
+    [1/4, 3/8] is taken in w = (s - 1/4)^(1/8) and [3/8, 1/2] in w = (1/2 -
+    s)^(1/4): |F| grows like (s - 1/4)^(-1/8) and (1/2 - s)^(-1/4) at the
+    ends, and both substitutions make the integrand smooth.
+
+    Attributes:
+        s: The points.
+        weights: The weights, the density folded in.
+    """
+
+    s: tuple[float, ...]
+    weights: tuple[float, ...]
+
+
+def left_nodes(n: int = LEFT_NODES) -> LeftNodes:
+    """Return n Gauss--Legendre nodes a piece for J, computed at LEFT_DPS digits.
+
+    Args:
+        n: Nodes per piece, at least 1.
+
+    Returns:
+        The nodes, 2n in all.
+    """
+    with mp.workdps(LEFT_DPS):
+        xs, ws = mpmath.gauss_quadrature(n, "legendre")
+        points, weights = [], []
+        top = (mpf(1) / 8) ** (mpf(1) / 8)
+        for x, w in zip(xs, ws, strict=True):
+            z = (x + 1) * top / 2
+            s = mpf(1) / 4 + z**8
+            points.append(float(s))
+            weights.append(float(w * top / 2 * 8 * z**7 * left_cut_density(s)))
+        top = (mpf(1) / 8) ** (mpf(1) / 4)
+        for x, w in zip(xs, ws, strict=True):
+            z = (x + 1) * top / 2
+            s = mpf(1) / 2 - z**4
+            points.append(float(s))
+            weights.append(float(w * top / 2 * 4 * z**3 * left_cut_density(s)))
+    return LeftNodes(tuple(points), tuple(weights))
+
+
+def left_cut(xs: Sequence[float], grid: LeftNodes | None = None) -> Floats:
+    """Return J(x) at each x.
+
+    Args:
+        xs: The x, each at least 1.
+        grid: ``left_nodes()`` if None.
+
+    Returns:
+        J(x).
+    """
+    rule = grid or left_nodes()
+    s = np.array(rule.s)
+    w = np.array(rule.weights)
+    return np.asarray(np.exp(np.outer(np.log(np.asarray(xs, dtype=np.float64)), s)) @ w)
+
+
+def left_cut_tanh_sinh(x: float) -> mpmath.mpf:
+    """Return J(x) by mpmath's tanh-sinh quadrature in s, the second method.
+
+    Args:
+        x: At least 1.
+
+    Returns:
+        J(x), at the current precision.
+    """
+    x = mpf(x)
+    return mpmath.quad(lambda s: x**s * left_cut_density(s), [mpf(1) / 4, mpf(3) / 8, mpf(1) / 2])
+
+
+def model_count_at_two() -> float:
+    """Return M(2) = int_0^{1/2} 2^(1-t) g(t) dt, so that I_{0}(x) = M(x) - M(2).
+
+    Returns:
+        M(2), on the rho_{1/2} nodes.
+    """
+    with mp.workdps(30):
+        return float(model_count(2, nodes(SIGN_NODES, endpoint=HALF)))
+
+
+@dataclass(frozen=True)
+class ZeroDecade:
+    """Z(x) = B(x) - I_{0}(x) - M(2) - J(x) on a run's checkpoints in one decade.
+
+    Attributes:
+        low: 10^d.
+        z_values: Z at each checkpoint.
+        scaled: Z (log x)^(3/2) / sqrt(x) at each.
+    """
+
+    low: int
+    z_values: tuple[float, ...]
+    scaled: tuple[float, ...]
+
+
+def zero_decades(xs: Sequence[int], counts: Sequence[int]) -> list[ZeroDecade]:
+    """Return Z and Z (log x)^(3/2)/sqrt(x) decade by decade (10^12 joins the last).
+
+    Args:
+        xs: The checkpoints, increasing, each at least 10.
+        counts: B(x) at each.
+
+    Returns:
+        One ZeroDecade per decade that has a checkpoint.
+    """
+    points = np.array(xs, dtype=np.float64)
+    rest = np.asarray(counts, dtype=np.float64) - _integral_at(points)
+    rest = rest - model_count_at_two() - left_cut(list(points))
+    out = []
+    for d, index in sorted(_group(xs).items()):
+        z = [float(rest[i]) for i in index]
+        scaled = [
+            v * math.log(xs[i]) ** 1.5 / math.sqrt(xs[i]) for v, i in zip(z, index, strict=True)
+        ]
+        out.append(ZeroDecade(10**d, tuple(z), tuple(scaled)))
     return out

@@ -30,7 +30,7 @@ from matplotlib.transforms import blended_transform_factory
 
 from sums_of_two_squares_numerics.integrals import THIRD
 from sums_of_two_squares_numerics.runs import set_name
-from sums_of_two_squares_numerics.signs import KAPPA
+from sums_of_two_squares_numerics.signs import KAPPA, left_cut, model_count_at_two
 from sums_of_two_squares_numerics.tables import MAIN_TERM_SETS, Counts, Residuals, residuals_of
 
 SERIES = "#257de0"
@@ -236,14 +236,56 @@ def sign_figure(data: Sequence[Residuals], half: Sequence[Residuals] | None = No
     return figure
 
 
+def zeros_figure(data: Sequence[Residuals], half: Sequence[Residuals] | None = None) -> Figure:
+    """Draw Z(x) (log x)^(3/2) / sqrt(x), Z = B - I_{0} - M(2) - J, against x, with 0.
+
+    Args:
+        data: Ignored (rho_{1/3}); the figure is of half.
+        half: The residuals of {0} with rho_{1/2}.
+
+    Returns:
+        The figure, not yet saved.
+
+    Raises:
+        ValueError: If half is not the residuals of {0} alone.
+    """
+    del data
+    if half is None or [item.h_set for item in half] != [(0,)]:
+        raise ValueError("the zeros figure takes the residuals of {0} with rho_{1/2}")
+    item = half[0]
+    cut = left_cut([float(x) for x in item.xs])
+    at_two = model_count_at_two()
+    scaled = [
+        (b - i - at_two - float(j)) * math.log(x) ** 1.5 / math.sqrt(x)
+        for x, b, i, j in zip(item.xs, item.counts, item.integrals, cut, strict=True)
+    ]
+    figure = Figure(figsize=(7.0, 3.2))
+    panel = figure.subplots()
+    panel.axhline(0, color=MUTED, linewidth=0.8, linestyle=(0, (1, 2)), zorder=1)
+    panel.plot(item.xs, scaled, color=SERIES, linewidth=1.0, zorder=2)
+    panel.set_xscale("log")
+    panel.set_xlabel("$x$", color=TEXT, fontsize=9)
+    panel.set_ylabel("$Z(x)\\,(\\log x)^{3/2} / \\sqrt{x}$", color=TEXT, fontsize=9)
+    panel.grid(True, color=GRID, linewidth=0.6)
+    panel.set_axisbelow(True)
+    panel.tick_params(colors=MUTED, labelcolor=TEXT, labelsize=8, length=3)
+    for side in ("top", "right"):
+        panel.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        panel.spines[side].set_color(MUTED)
+    figure.tight_layout()
+    return figure
+
+
 FIGURES = {
     "residuals": residual_figure,
     "ratios": ratio_figure,
     "residuals-endpoint": residual_figure,
     "ratios-endpoint": ratio_figure,
     "sign": sign_figure,
+    "zeros": zeros_figure,
 }
-WITH_HALF = frozenset({"residuals-endpoint", "ratios-endpoint", "sign"})
+WITH_HALF = frozenset({"residuals-endpoint", "ratios-endpoint", "sign", "zeros"})
 
 
 def residuals(

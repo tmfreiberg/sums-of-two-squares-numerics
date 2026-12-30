@@ -16,6 +16,7 @@ from sums_of_two_squares_numerics.plots import (
     residual_figure,
     save,
     sign_figure,
+    zeros_figure,
 )
 from sums_of_two_squares_numerics.tables import (
     HALF_NODES,
@@ -30,6 +31,7 @@ from sums_of_two_squares_numerics.tables import (
     residuals,
     sign_exact,
     sign_test,
+    sign_zeros,
     single_families,
     two_adic_cap,
 )
@@ -111,6 +113,7 @@ def test_the_ratio_figure_is_log_log_when_every_value_is_positive() -> None:
         "residuals-endpoint",
         "ratios-endpoint",
         "sign",
+        "zeros",
     }
 
 
@@ -244,3 +247,18 @@ def test_the_sign_figure_draws_r_and_kappa() -> None:
     assert len(panel.lines) == 2
     with pytest.raises(ValueError, match="sign figure"):
         sign_figure([], None)
+
+
+def test_the_zeros_table_and_figure_from_invented_counts() -> None:
+    """sign-zeros by decade; the zeros figure draws one series and the line 0."""
+    counts = {(100, "0"): 43, (1000, "0"): 330, (5000, "0"): 1500, (10000, "0"): 2749}
+    table = sign_zeros(counts, [(0,)])
+    assert [row[:2] for row in table.rows] == [("1e2", "1"), ("1e3", "3")]
+    assert 0 <= float(table.rows[1][10]) <= 1
+    half = Residuals((0,), (1000, 10000), (330, 2749), (322.25, 2729.06), endpoint=HALF)
+    panel = zeros_figure([], [half]).axes[0]
+    assert len(panel.lines) == 2
+    with pytest.raises(ValueError, match="zeros figure"):
+        zeros_figure([], None)
+    with pytest.raises(ValueError, match="only"):
+        sign_zeros(counts, [(0, 1)])

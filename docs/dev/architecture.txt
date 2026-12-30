@@ -154,6 +154,11 @@ run with 1000 checkpoints a decade, runs/sign-1e12), and B(m) - I_{0}(m+1)
 at every integer m to 10^8 from crosscheck.indicator, checked against
 the run at its checkpoints: B - I_{0} is least on [m, m+1) just before
 m + 1, so that decides every real x. KAPPA is the paper repo's constant.
+sign-zeros: Z = B - I_{0} - M(2) - J(x). J is the paper repo's left-cut
+term, (1/(pi sqrt 2)) int_{1/4}^{1/2} x^s |F(s)|/s ds, computed here from
+the formula alone: |E(s)| by the zeta/L identity with A(4s) from
+inert_product (no prime sum), the integral by Gauss in w = (s - 1/4)^(1/8)
+and w = (1/2 - s)^(1/4) (left_nodes), against tanh-sinh to 1e-15.
 
 plots: matplotlib's Figure object, never pyplot, so no global state and
 no display. _small_multiples draws one panel per set, axes shared, the

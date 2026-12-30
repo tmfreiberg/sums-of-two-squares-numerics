@@ -95,6 +95,9 @@ the defaults are the paper's. The tables:
                  (R - 0.785944) (log x)^(3/4) (the paper repo's kappa)
     sign-exact   B(m) - I_{0}(m+1) at every integer m to 10^8, by the
                  crosscheck sieve: the sign of B - I_{0} at every real x
+    sign-zeros   Z = B - I_{0} - M(2) - J(x) by decade on a run's grid,
+                 J the paper repo's left-cut term (computed here), and
+                 Z (log x)^(3/2)/sqrt(x)
 
 plot draws a figure from a finished run (checked against its manifest
 first), prints what it shows, and with --apply saves it to each FILE
@@ -103,9 +106,9 @@ panel per set; ratios: B_H/I_H - 1 against x, the same panels, on a log
 scale when every value is positive (symmetric-log, linear within 10^-7
 of 0, otherwise). residuals-endpoint and ratios-endpoint draw the same
 with rho_{1/3} and rho_{1/2} in each panel. sign: R(x) against x with
-the line kappa, from a run with {0} (--set 0). How a figure was made is
-in the file's metadata (the PDF's Subject, the PNG's Description), not
-on the image.
+the line kappa, from a run with {0} (--set 0); zeros: Z (log
+x)^(3/2)/sqrt(x) against x. How a figure was made is in the file's
+metadata (the PDF's Subject, the PNG's Description), not on the image.
 
 The files in results/ were made by
 
@@ -117,8 +120,9 @@ The files in results/ were made by
 and the same for pairs, pairs-summary, split-pairs and reflection, each
 to results/NAME-1e12.csv and .tex (also endpoint-share, two-adic-cap,
 excess-root-x, pairs-root-x, pairs-squarefree,
-pair-families, single-families, sign-test and sign-exact, these two from
-runs/sign-1e12); residuals and endpoint to their CSV only; and
+pair-families, single-families, sign-test, sign-exact and sign-zeros,
+the last three from runs/sign-1e12); residuals and endpoint to their
+CSV only; and
 
     uv run sots plot residuals runs/1e12 --apply \
         results/residuals-1e12.pdf results/residuals-1e12.png

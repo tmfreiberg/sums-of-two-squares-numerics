@@ -29,7 +29,8 @@ B, the n = c a^2 <= x (all in B_H) against the model's count of them.
 single-families: the same for k = 1, c = 1, 2, 9, 49, with the rest of B.
 sign-test: R(x) = (B - I_{0}) (log x)^(3/4)/sqrt(x) on a run's grid, by
 decade, and the signs of B - I_{0}; sign-exact: B(m) - I_{0}(m+1) at
-every integer m to 10^8, which decides every real x there.
+every integer m to 10^8, which decides every real x there. sign-zeros:
+Z = B - I_{0} - M(2) - J(x), J the paper repo's left-cut term.
 
 pairs, pairs-summary, split-pairs, reflection: the second-order
 constants against ratios of counts. With R_h = B_{0,h}/B_{0,1} and
@@ -1544,6 +1545,76 @@ def sign_exact(
     )
 
 
+def sign_zeros(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = ((0,),),
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return Z(x) = B - I_{0} - M(2) - J(x), rho_{1/2}, decade by decade on the run's grid.
+
+    J is the paper repo's left-cut term (signs.left_cut, computed here);
+    what is left should be the zeros' part, oscillating about 0.
+
+    Args:
+        counts: As read_counts returns; every checkpoint of {0} from 10^2.
+        sets: Only {0}.
+        xs: Ignored.
+
+    Returns:
+        One row per decade.
+
+    Raises:
+        ValueError: If a set other than {0} is given, or the run has no
+            checkpoint from 10^2.
+    """
+    del xs
+    if list(sets) != [(0,)]:
+        raise ValueError(f"this table is for {{0}} only, got {list(sets)}")
+    points = _zero_checkpoints(counts, 100)
+    rows = []
+    for d in signs.zero_decades(points, [counts[(x, "0")] for x in points]):
+        z, s = d.z_values, d.scaled
+        rows.append(
+            (
+                power_of_ten(d.low),
+                str(len(z)),
+                f"{min(z):.1f}",
+                f"{max(z):.1f}",
+                f"{statistics.mean(z):.1f}",
+                f"{statistics.median(z):.1f}",
+                f"{min(s):.4f}",
+                f"{max(s):.4f}",
+                f"{statistics.mean(s):.4f}",
+                f"{statistics.median(s):.4f}",
+                f"{sum(v > 0 for v in z) / len(z):.3f}",
+            )
+        )
+    return Table(
+        title="Z(x) = B(x) - I_{0}(x) - M(2) - J(x), rho_{1/2}, by decade",
+        header=(
+            "decade",
+            "points",
+            "Z min",
+            "Z max",
+            "Z mean",
+            "Z median",
+            "S min",
+            "S max",
+            "S mean",
+            "S median",
+            "Z > 0",
+        ),
+        rows=tuple(rows),
+        notes=(
+            "J(x) = (1/(pi sqrt 2)) int_{1/4}^{1/2} x^s |F(s)|/s ds, the paper repo's left-cut"
+            " term, computed here (Gauss, 32 nodes a piece; tanh-sinh agrees to 1e-15)",
+            f"M(2) = {signs.model_count_at_two():.12f}, so I_{{0}} = M(x) - M(2);"
+            " S = Z (log x)^(3/2) / sqrt(x); Z > 0: the fraction of checkpoints",
+            "every checkpoint in [10^d, 10^(d+1)), 10^12 with the decade below; nothing fitted",
+        ),
+    )
+
+
 ENDPOINT_LATEX = (
     "$H$",
     "$x$",
@@ -1649,6 +1720,20 @@ SIGN_TEST_LATEX = (
 )
 SIGN_EXACT_LATEX = ("from $m$", "to $m$", "least", "at $m$", "below 0", "last")
 
+SIGN_ZEROS_LATEX = (
+    "decade",
+    "points",
+    "$Z$ min",
+    "$Z$ max",
+    "$Z$ mean",
+    "$Z$ median",
+    "$S$ min",
+    "$S$ max",
+    "$S$ mean",
+    "$S$ median",
+    "$Z > 0$",
+)
+
 RESIDUALS_LATEX = ("$H$", "$x$", "$B_H(x)$", "$I_H(x)$", "$B_H/I_H$", "$(B_H - I_H)/\\sqrt{I_H}$")
 
 PAIRS_LATEX = (
@@ -1714,6 +1799,7 @@ TABLES = {
     "single-families": (single_families, SINGLE_FAMILY_LATEX),
     "sign-test": (sign_test, SIGN_TEST_LATEX),
     "sign-exact": (sign_exact, SIGN_EXACT_LATEX),
+    "sign-zeros": (sign_zeros, SIGN_ZEROS_LATEX),
 }
 DEFAULT_SETS = {
     "main-terms": MAIN_TERM_SETS,
@@ -1733,4 +1819,5 @@ DEFAULT_SETS = {
     "single-families": ((0,),),
     "sign-test": ((0,),),
     "sign-exact": ((0,),),
+    "sign-zeros": ((0,),),
 }
