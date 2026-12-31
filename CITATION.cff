@@ -12,6 +12,14 @@ authors:
   - family-names: Freiberg
     given-names: Tristan
 version: 0.1.0
+doi: 10.5281/zenodo.25819582
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25819582
+    description: "The concept DOI: every version, resolving to the latest"
+  - type: doi
+    value: 10.5281/zenodo.25819583
+    description: "Version 0.1.0"
 license: MIT
 repository-code: "https://github.com/tmfreiberg/sums-of-two-squares-numerics"
 keywords:

@@ -200,7 +200,13 @@ Citing
 ------
 
 CITATION.cff holds the citation; GitHub's "Cite this repository" and
-Zenodo read it. Each release is archived on Zenodo with a DOI.
+Zenodo read it. Each release is archived on Zenodo with a DOI. To cite
+the software, use the concept DOI, which covers every version and
+resolves to the latest:
+
+    https://doi.org/10.5281/zenodo.25819582
+
+Version 0.1.0 alone is https://doi.org/10.5281/zenodo.25819583.
 
 
 Licence
