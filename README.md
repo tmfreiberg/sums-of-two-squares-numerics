@@ -196,6 +196,13 @@ are left out of it; run them with
 before a release and after changing the numerical modules.
 
 
+Citing
+------
+
+CITATION.cff holds the citation; GitHub's "Cite this repository" and
+Zenodo read it. Each release is archived on Zenodo with a DOI.
+
+
 Licence
 -------
 
@@ -211,3 +218,4 @@ Layout
     runs/                 finished runs: the data files and their manifest
     results/              the paper's tables, made from runs/ by sots table
     docs/dev/             the developer guide
+    CITATION.cff          how to cite the software

@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use this software or its data, please cite it as below."
+type: software
+title: "sums-of-two-squares-numerics"
+abstract: >-
+  Numerical data on sums of two squares to test theory and conjectures:
+  the numerical companion to the paper "On the k-tuples conjecture for
+  sums of two squares". It counts the n <= x with n + h a sum of two
+  squares for every h in a set H, computes the model integrals I_H(x),
+  and writes the tables and figures, each from a stored, verified run.
+authors:
+  - family-names: Freiberg
+    given-names: Tristan
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/tmfreiberg/sums-of-two-squares-numerics"
+keywords:
+  - sums of two squares
+  - k-tuples conjecture
+  - singular series
+  - analytic number theory
+  - numerical verification
+references:
+  - type: unpublished
+    title: "On the k-tuples conjecture for sums of two squares"
+    authors:
+      - family-names: Freiberg
+        given-names: Tristan
