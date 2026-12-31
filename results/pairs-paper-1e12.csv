@@ -1,0 +1,25 @@
+# The paper's pairs: dD against (R_h/sigma(h) - 1) log x, and the rho_{1/2} integral
+# R_h = B_{0,h}/B_{0,1}; sigma(h) = S({0,h})/S({0,1}); L = log x; D, E exact
+# dD = D_{0,h} - D_{0,1}; dE = E_{0,h} - E_{0,1}
+# integral: the same quantity with I_H(x) for B_H(x), to all orders; nothing fitted
+# noise: L^power sqrt(1/B_{0,h} + 1/B_{0,1}), the Poisson scale, counts taken as independent
+# dD is the first-order prediction of observed; obs-int (noise): (observed - integral) / noise
+# integrals with rho_{1/2}
+# made by sots 0.1.0, source cc899905fe6680def2cba6f71c42e00693b65f06: sots table pairs-paper runs/1e12
+# from runs/1e12/counts.csv, sha256 9876c363a1dafce6be10410df436cb2ce3359a2861429b5a67370f205bb580ea
+h,x,dD,observed,integral,noise,obs-int (noise)
+2,1e12,0.6931,0.7528,0.7528,0.0003,0.21
+3,1e12,-0.4120,-0.4575,-0.4572,0.0003,-0.91
+4,1e12,-0.2773,-0.2809,-0.2808,0.0003,-0.20
+5,1e12,0.0000,0.0085,0.0086,0.0003,-0.39
+7,1e12,-0.0946,-0.1127,-0.1125,0.0003,-0.90
+8,1e12,-0.2666,-0.2786,-0.2785,0.0003,-0.41
+9,1e12,-0.2113,-0.2270,-0.2269,0.0003,-0.35
+12,1e12,-0.6892,-0.7289,-0.7287,0.0003,-0.85
+13,1e12,0.0000,0.0068,0.0070,0.0003,-0.61
+21,1e12,-0.5066,-0.5658,-0.5656,0.0003,-0.84
+25,1e12,0.0000,0.0106,0.0107,0.0003,-0.14
+49,1e12,-0.0247,-0.0257,-0.0256,0.0003,-0.21
+64,1e12,-0.0776,-0.0778,-0.0776,0.0002,-0.62
+65,1e12,0.0000,0.0154,0.0156,0.0003,-0.56
+81,1e12,-0.1544,-0.1647,-0.1647,0.0003,-0.27
