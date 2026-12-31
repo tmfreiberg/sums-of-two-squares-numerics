@@ -203,7 +203,7 @@ def test_pair_tables_from_counts_equal_to_the_integrals() -> None:
         assert float(row[2]) == 0
         assert float(row[3]) == 0
         assert abs(float(row[4]) - float(row[6])) < 2e-3
-    assert "largest |observed|" in split.notes[-1]
+    assert any("largest |observed|" in note for note in split.notes)
 
 
 @pytest.mark.parametrize("bad", [[(0, 1, 2)], [(1, 2)], [(0, 0)]])
@@ -229,3 +229,28 @@ def test_reflection_from_counts_equal_to_the_integrals() -> None:
     assert table.notes[0].startswith("S ratio 1.500000000000")
     with pytest.raises(ValueError, match="two sets"):
         reflection({}, [*sets, (0, 1, 2)], xs)
+
+
+def test_the_pair_tables_with_rho_half_and_the_paper_pairs() -> None:
+    """Counts at the rho_{1/2} integrals: pairs-paper's miss is 0; pairs-half moves one column."""
+    from sums_of_two_squares_numerics.integrals import HALF
+    from sums_of_two_squares_numerics.runs import set_name
+    from sums_of_two_squares_numerics.tables import HALF_NODES, TABLES, pairs, pairs_paper
+
+    xs = [10**6, 10**9]
+    counts = {}
+    for h_set in ((0, 1), (0, 2)):
+        values = integral_h(h_set, [float(x) for x in xs], n=HALF_NODES, endpoint=HALF)
+        for x, value in zip(xs, values, strict=True):
+            counts[(x, set_name(h_set))] = round(value)
+    table = pairs_paper(counts, [(0, 2)], xs)
+    assert [row[:2] for row in table.rows] == [("2", "1e6"), ("2", "1e9")]
+    assert all(abs(float(row[6])) < 0.05 for row in table.rows)
+    d_two, d_one = (float(correction_terms(h)[0]) for h in ((0, 2), (0, 1)))
+    assert table.rows[0][2] == f"{d_two - d_one:.4f}"
+    half = TABLES["pairs-half"][0](counts, [(0, 2)], xs)
+    third = pairs(counts, [(0, 2)], xs)
+    for a, b in zip(half.rows, third.rows, strict=True):
+        assert a[:8] == b[:8]
+        assert a[8] != b[8]
+    assert half.notes[-1] == "integrals with rho_{1/2}"

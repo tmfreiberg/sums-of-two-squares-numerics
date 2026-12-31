@@ -65,6 +65,10 @@ the defaults are the paper's. The tables:
                  against D_{0,h} - D_{0,1}, the second order and the
                  integrals
     pairs-summary  the RMS over h of those columns and of their misses
+    pairs-half, pairs-summary-half, split-pairs-half, reflection-half
+                 the same with rho_{1/2} in the integral column
+    pairs-paper  for the paper's fifteen pairs: dD, the observed value,
+                 the rho_{1/2} integral, and their gap in Poisson units
     split-pairs  (R_h - 1) (log x)^2 for the 14 h <= 100 with every
                  prime factor 1 mod 4, against E_{0,h} - E_{0,1}
     reflection   B_{0,1,4}/B_{0,3,4} against 3/2 and its corrections
@@ -122,7 +126,8 @@ The files in results/ were made by
 
 and the same for pairs, pairs-summary, split-pairs and reflection, each
 to results/NAME-1e12.csv and .tex (also endpoint-share, two-adic-cap,
-excess-root-x, pairs-root-x, pairs-squarefree, refined-half,
+excess-root-x, pairs-root-x, pairs-squarefree, the four -half pair
+tables, pairs-paper (at --x 1000000000000), refined-half,
 refined-excess (at --x 1000000000 --x 9000000000 --x 1000000000000),
 pair-families, single-families, sign-test, sign-exact and sign-zeros,
 the last three from runs/sign-1e12); residuals and endpoint to their

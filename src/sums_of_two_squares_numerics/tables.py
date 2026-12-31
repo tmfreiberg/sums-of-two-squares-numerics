@@ -51,7 +51,7 @@ from __future__ import annotations
 import csv
 import math
 import statistics
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
@@ -463,7 +463,9 @@ class _SetData:
     counts: tuple[int, ...]
 
 
-def _set_data(counts: Counts, h_set: tuple[int, ...], xs: Sequence[int]) -> _SetData:
+def _set_data(
+    counts: Counts, h_set: tuple[int, ...], xs: Sequence[int], endpoint: Fraction = THIRD
+) -> _SetData:
     """Compute S(H), D_H, E_H and I_H(x), and look up B_H(x).
 
     Raises ValueError, from ``count_of``, if the run lacks a count.
@@ -472,6 +474,8 @@ def _set_data(counts: Counts, h_set: tuple[int, ...], xs: Sequence[int]) -> _Set
         counts: As read_counts returns.
         h_set: The set H.
         xs: The x.
+        endpoint: The top of the u integral in rho: 1/3 or 1/2 (HALF_NODES
+            nodes a piece).
 
     Returns:
         The set's data.
@@ -481,7 +485,14 @@ def _set_data(counts: Counts, h_set: tuple[int, ...], xs: Sequence[int]) -> _Set
         series=float(singular_series(list(h_set))),
         d=d,
         e=e,
-        integrals=tuple(integral_h(h_set, [float(x) for x in xs])),
+        integrals=tuple(
+            integral_h(
+                h_set,
+                [float(x) for x in xs],
+                n=HALF_NODES if endpoint == HALF else DEFAULT_NODES,
+                endpoint=endpoint,
+            )
+        ),
         counts=tuple(count_of(counts, h_set, x) for x in xs),
     )
 
@@ -566,7 +577,7 @@ PAIR_NOTES = (
 
 
 def _pair_table(
-    counts: Counts, sets: Sequence[tuple[int, ...]], xs: Sequence[int]
+    counts: Counts, sets: Sequence[tuple[int, ...]], xs: Sequence[int], endpoint: Fraction
 ) -> tuple[list[int], _SetData, dict[int, _SetData]]:
     """Compute the data the pair tables share.
 
@@ -577,13 +588,14 @@ def _pair_table(
         counts: As read_counts returns.
         sets: The pairs {0, h}.
         xs: The x.
+        endpoint: The top of the u integral in rho, for the integrals.
 
     Returns:
         The h, the data of {0, 1}, and the data of each pair by h.
     """
     hs = _pair_sets(sets)
-    one = _set_data(counts, (0, 1), xs)
-    data = {h: one if h == 1 else _set_data(counts, (0, h), xs) for h in hs}
+    one = _set_data(counts, (0, 1), xs, endpoint)
+    data = {h: one if h == 1 else _set_data(counts, (0, h), xs, endpoint) for h in hs}
     return hs, one, data
 
 
@@ -591,6 +603,7 @@ def pairs(
     counts: Counts,
     sets: Sequence[tuple[int, ...]] = PAIR_SETS,
     xs: Sequence[int] = PAPER_XS,
+    endpoint: Fraction = THIRD,
 ) -> Table:
     """Return (R_h/sigma(h) - 1) log x against dD, the second order and the integral.
 
@@ -598,6 +611,7 @@ def pairs(
         counts: As read_counts returns; must hold {0, 1} and each pair.
         sets: The pairs {0, h}, h >= 1.
         xs: The x, checkpoints of the run.
+        endpoint: The top of the u integral in rho, for the integral column.
 
     Returns:
         One row per h and x.
@@ -605,7 +619,7 @@ def pairs(
     Raises ValueError, from ``_pair_table``, if a set is not a pair {0, h}
     or the run lacks a count.
     """
-    hs, one, data = _pair_table(counts, sets, xs)
+    hs, one, data = _pair_table(counts, sets, xs, endpoint)
     rows = []
     for h in hs:
         pair = data[h]
@@ -632,6 +646,7 @@ def pairs(
         notes=(
             *PAIR_NOTES,
             "first: dD; second: dD + (dE - D_{0,1} dD)/L; power 1",
+            _rho_note(endpoint),
         ),
     )
 
@@ -652,6 +667,7 @@ def pairs_summary(
     counts: Counts,
     sets: Sequence[tuple[int, ...]] = PAIR_SETS,
     xs: Sequence[int] = PAPER_XS,
+    endpoint: Fraction = THIRD,
 ) -> Table:
     """Return, at each x, the RMS over h of the pairs table's columns and of the misses.
 
@@ -662,6 +678,7 @@ def pairs_summary(
         counts: As read_counts returns; must hold {0, 1} and each pair.
         sets: The pairs {0, h}, h >= 1.
         xs: The x, checkpoints of the run.
+        endpoint: The top of the u integral in rho, for the integral column.
 
     Returns:
         One row per x.
@@ -669,7 +686,7 @@ def pairs_summary(
     Raises ValueError, from ``_pair_table``, if a set is not a pair {0, h}
     or the run lacks a count.
     """
-    hs, one, data = _pair_table(counts, sets, xs)
+    hs, one, data = _pair_table(counts, sets, xs, endpoint)
     rows = []
     for i, x in enumerate(xs):
         points = {h: _pair_point(one, data[h], i, x, 1) for h in hs}
@@ -709,6 +726,7 @@ def pairs_summary(
         notes=(
             *PAIR_NOTES,
             f"RMS over the {len(hs)} pairs given, {{0, 1}} included (it contributes 0)",
+            _rho_note(endpoint),
         ),
     )
 
@@ -717,6 +735,7 @@ def split_pairs(
     counts: Counts,
     sets: Sequence[tuple[int, ...]] = SPLIT_SETS,
     xs: Sequence[int] = PAPER_XS,
+    endpoint: Fraction = THIRD,
 ) -> Table:
     """Return (R_h/sigma(h) - 1) (log x)^2 against dE and the integral.
 
@@ -727,6 +746,7 @@ def split_pairs(
         counts: As read_counts returns; must hold {0, 1} and each pair.
         sets: The pairs {0, h}, h >= 1.
         xs: The x, checkpoints of the run.
+        endpoint: The top of the u integral in rho, for the integral column.
 
     Returns:
         One row per h and x.
@@ -734,7 +754,7 @@ def split_pairs(
     Raises ValueError, from ``_pair_table``, if a set is not a pair {0, h}
     or the run lacks a count.
     """
-    hs, one, data = _pair_table(counts, sets, xs)
+    hs, one, data = _pair_table(counts, sets, xs, endpoint)
     rows = []
     for h in hs:
         pair = data[h]
@@ -763,6 +783,7 @@ def split_pairs(
             *PAIR_NOTES,
             "second: dD L + dE - D_{0,1} dD, which is dE where dD = 0; power 2",
             "largest |observed| at each x: " + ", ".join(f"{v:.4f}" for v in largest),
+            _rho_note(endpoint),
         ),
     )
 
@@ -771,6 +792,7 @@ def reflection(
     counts: Counts,
     sets: Sequence[tuple[int, ...]] = REFLECTION_SETS,
     xs: Sequence[int] = PAPER_XS,
+    endpoint: Fraction = THIRD,
 ) -> Table:
     """Return B_{H_1}(x)/B_{H_2}(x) against S(H_1)/S(H_2) and its corrections.
 
@@ -782,6 +804,7 @@ def reflection(
         counts: As read_counts returns.
         sets: The two sets H_1 and H_2.
         xs: The x, checkpoints of the run.
+        endpoint: The top of the u integral in rho, for the integral column.
 
     Returns:
         One row per x.
@@ -792,7 +815,7 @@ def reflection(
     """
     if len(sets) != 2:
         raise ValueError(f"this table takes two sets, got {len(sets)}")
-    first, second = (_set_data(counts, h_set, xs) for h_set in sets)
+    first, second = (_set_data(counts, h_set, xs, endpoint) for h_set in sets)
     s = first.series / second.series
     dd = first.d - second.d
     de = first.e - second.e
@@ -819,6 +842,92 @@ def reflection(
             f"S ratio {s:.12f}; dD = {dd:.10f}; dE = {de:.10f}; L = log x; D, E exact",
             "first: s (1 + dD/L); second: s (1 + dD/L + (dE - D_2 dD)/L^2); integral: I_1/I_2",
             "noise: s sqrt(1/B_1 + 1/B_2), the Poisson scale, counts taken as independent",
+            _rho_note(endpoint),
+        ),
+    )
+
+
+def _rho_note(endpoint: Fraction) -> str:
+    """Return the table note that says which rho the integrals use.
+
+    Args:
+        endpoint: 1/3 or 1/2.
+
+    Returns:
+        The note.
+    """
+    name = "rho_{1/2}" if endpoint == HALF else "rho = rho_{1/3}, the paper's"
+    return f"integrals with {name}"
+
+
+def _with_half(build: Callable[..., Table]) -> Callable[..., Table]:
+    """Return build with the endpoint 1/2.
+
+    Args:
+        build: A table taking counts, sets, xs and endpoint.
+
+    Returns:
+        The same table with rho_{1/2}.
+    """
+
+    def half(counts: Counts, sets: Sequence[tuple[int, ...]], xs: Sequence[int]) -> Table:
+        return build(counts, sets, xs, endpoint=HALF)
+
+    return half
+
+
+PAPER_PAIRS: tuple[tuple[int, ...], ...] = tuple(
+    (0, h) for h in (2, 3, 4, 5, 7, 8, 9, 12, 13, 21, 25, 49, 64, 65, 81)
+)
+
+
+def pairs_paper(
+    counts: Counts,
+    sets: Sequence[tuple[int, ...]] = PAPER_PAIRS,
+    xs: Sequence[int] = PAPER_XS,
+) -> Table:
+    """Return, for the paper's table of pairs, dD and (R_h/sigma(h) - 1) log x against rho_{1/2}.
+
+    Columns: dD = D_{0,h} - D_{0,1} (the first-order prediction of the
+    observed value), the observed value, the rho_{1/2} integral's, the
+    Poisson scale, and (observed - integral) / noise.
+
+    Args:
+        counts: As read_counts returns; must hold {0, 1} and each pair.
+        sets: The pairs {0, h}, h >= 2.
+        xs: The x, checkpoints of the run.
+
+    Returns:
+        One row per h and x.
+
+    Raises ValueError, from ``_pair_table``, if a set is not a pair {0, h}
+    or the run lacks a count.
+    """
+    hs, one, data = _pair_table(counts, sets, xs, HALF)
+    rows = []
+    for h in hs:
+        for i, x in enumerate(xs):
+            point = _pair_point(one, data[h], i, x, 1)
+            rows.append(
+                (
+                    str(h),
+                    power_of_ten(x),
+                    f"{data[h].d - one.d:.4f}",
+                    f"{point.observed:.4f}",
+                    f"{point.integral:.4f}",
+                    f"{point.noise:.4f}",
+                    f"{(point.observed - point.integral) / point.noise:.2f}",
+                )
+            )
+    return Table(
+        title="The paper's pairs: dD against (R_h/sigma(h) - 1) log x, and the rho_{1/2} integral",
+        header=("h", "x", "dD", "observed", "integral", "noise", "obs-int (noise)"),
+        rows=tuple(rows),
+        notes=(
+            *PAIR_NOTES,
+            "dD is the first-order prediction of observed; obs-int (noise): (observed -"
+            " integral) / noise",
+            _rho_note(HALF),
         ),
     )
 
@@ -839,6 +948,16 @@ REFINED_EXCESS_LATEX = (
     "$B_H(x)$",
     "excess, $\\rho_{1/3}$ (\\%)",
     "excess, $\\rho_{1/2}$ (\\%)",
+)
+
+PAIRS_PAPER_LATEX = (
+    "$h$",
+    "$x$",
+    "$\\Delta D$",
+    "observed",
+    "integral",
+    "noise",
+    "obs$-$int (noise)",
 )
 
 RESIDUALS_FROM = 1000
@@ -1887,6 +2006,11 @@ TABLES = {
     "pairs-summary": (pairs_summary, PAIRS_SUMMARY_LATEX),
     "split-pairs": (split_pairs, SPLIT_LATEX),
     "reflection": (reflection, REFLECTION_LATEX),
+    "pairs-half": (_with_half(pairs), PAIRS_LATEX),
+    "pairs-summary-half": (_with_half(pairs_summary), PAIRS_SUMMARY_LATEX),
+    "split-pairs-half": (_with_half(split_pairs), SPLIT_LATEX),
+    "reflection-half": (_with_half(reflection), REFLECTION_LATEX),
+    "pairs-paper": (pairs_paper, PAIRS_PAPER_LATEX),
     "residuals": (residuals, RESIDUALS_LATEX),
     "endpoint": (endpoint, ENDPOINT_LATEX),
     "endpoint-share": (endpoint_share, SHARE_LATEX),
@@ -1909,6 +2033,11 @@ DEFAULT_SETS = {
     "pairs-summary": PAIR_SETS,
     "split-pairs": SPLIT_SETS,
     "reflection": REFLECTION_SETS,
+    "pairs-half": PAIR_SETS,
+    "pairs-summary-half": PAIR_SETS,
+    "split-pairs-half": SPLIT_SETS,
+    "reflection-half": REFLECTION_SETS,
+    "pairs-paper": PAPER_PAIRS,
     "residuals": MAIN_TERM_SETS,
     "endpoint": MAIN_TERM_SETS,
     "endpoint-share": MAIN_TERM_SETS,

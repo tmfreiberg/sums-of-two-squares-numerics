@@ -126,7 +126,9 @@ table of the refined conjecture against the data, its expansion columns
 from series.correction_terms; the predicted ratio divides by I_{0}(x)^k,
 the observed one by B(x)^k, as the paper's caption says. Its endpoint
 argument puts rho_{1/2} in both I_H and I_{0} (refined-half);
-refined-excess gives B_H/I_H - 1 with both. pairs,
+refined-excess gives B_H/I_H - 1 with both. The pair tables take the
+endpoint too; _with_half registers their rho_{1/2} versions (NAME-half),
+and pairs-paper gives the paper's fifteen pairs with rho_{1/2}. pairs,
 pairs-summary, split-pairs, reflection: ratios of counts against the
 differences of D and E, by the expansion of the quotient of 1 + D/L +
 E/L^2 for two sets, and against the same ratio of the integrals
